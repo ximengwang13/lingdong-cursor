@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_NAME="MacMouseOptimizer"
+BUNDLE_NAME="Mac Mouse Optimizer"
+BUNDLE_ID="${BUNDLE_ID:-com.github.macmouseoptimizer.app}"
+VERSION="${VERSION:-1.0.0}"
+BUILD_NUMBER="${BUILD_NUMBER:-1}"
+UNIVERSAL="${UNIVERSAL:-0}"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+RELEASE_DIR="$ROOT_DIR/.build/release"
+APP_DIR="${APP_DIR:-$ROOT_DIR/.build/$BUNDLE_NAME.app}"
+STAGING_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/mac-mouse-optimizer.XXXXXX")"
+STAGED_APP="$STAGING_ROOT/$BUNDLE_NAME.app"
+
+cleanup() {
+  rm -rf "$STAGING_ROOT"
+}
+trap cleanup EXIT
+
+cd "$ROOT_DIR"
+if [[ "$UNIVERSAL" == "1" ]]; then
+  swift build -c release --arch arm64 --arch x86_64
+  BINARY_PATH=""
+  while IFS= read -r candidate; do
+    if lipo -info "$candidate" 2>/dev/null | grep -q "arm64" && lipo -info "$candidate" 2>/dev/null | grep -q "x86_64"; then
+      BINARY_PATH="$candidate"
+      break
+    fi
+  done < <(find "$ROOT_DIR/.build" -type f -name "$APP_NAME" -perm -111 | sort)
+
+  if [[ -z "$BINARY_PATH" ]]; then
+    echo "error: universal binary was not found. Run without UNIVERSAL=1 or install full Xcode." >&2
+    exit 1
+  fi
+else
+  swift build -c release
+  BINARY_PATH="$RELEASE_DIR/$APP_NAME"
+fi
+
+rm -rf "$APP_DIR" "$STAGED_APP"
+mkdir -p "$STAGED_APP/Contents/MacOS"
+cp "$BINARY_PATH" "$STAGED_APP/Contents/MacOS/$APP_NAME"
+
+/usr/libexec/PlistBuddy -c "Clear dict" "$STAGED_APP/Contents/Info.plist" >/dev/null 2>&1 || true
+/usr/libexec/PlistBuddy -c "Add :CFBundleExecutable string $APP_NAME" "$STAGED_APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string $BUNDLE_ID" "$STAGED_APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :CFBundleName string $BUNDLE_NAME" "$STAGED_APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string $BUNDLE_NAME" "$STAGED_APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :CFBundlePackageType string APPL" "$STAGED_APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string $VERSION" "$STAGED_APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $BUILD_NUMBER" "$STAGED_APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :LSMinimumSystemVersion string 13.0" "$STAGED_APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :NSHighResolutionCapable bool true" "$STAGED_APP/Contents/Info.plist"
+
+xattr -cr "$STAGED_APP" 2>/dev/null || true
+codesign --force --deep --sign - "$STAGED_APP" >/dev/null
+codesign --verify --deep --strict "$STAGED_APP"
+ditto --noextattr --noqtn "$STAGED_APP" "$APP_DIR"
+codesign --verify --deep "$APP_DIR"
+echo "$APP_DIR"

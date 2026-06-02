@@ -1,0 +1,73 @@
+name: Publish Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number, for example 1.0.0"
+        required: true
+        default: "1.0.0"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Resolve version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="${{ inputs.version }}"
+          fi
+
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Version must look like 1.0.0, 1.0.0-beta.1, or 1.0.0-rc.1" >&2
+            exit 1
+          fi
+
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Package release app
+        run: |
+          UNIVERSAL=1 VERSION="$VERSION" BUILD_NUMBER="$GITHUB_RUN_NUMBER" scripts/package_release.sh "$VERSION"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Mac-Mouse-Optimizer-${{ env.VERSION }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          TAG="v$VERSION"
+          ASSETS=(
+            "dist/Mac-Mouse-Optimizer-v$VERSION.dmg"
+            "dist/Mac-Mouse-Optimizer-v$VERSION.zip"
+            "dist/SHA256SUMS.txt"
+          )
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+            gh release edit "$TAG" --title "Mac Mouse Optimizer $VERSION" --notes-file "dist/RELEASE_NOTES.md"
+          else
+            gh release create "$TAG" "${ASSETS[@]}" \
+              --target "$GITHUB_SHA" \
+              --title "Mac Mouse Optimizer $VERSION" \
+              --notes-file "dist/RELEASE_NOTES.md"
+          fi

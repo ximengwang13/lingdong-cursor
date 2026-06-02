@@ -1,0 +1,33 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build macOS app
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Build
+        run: swift build
+
+      - name: Package preview app
+        run: scripts/package_release.sh 0.0.0-ci
+
+      - name: Upload preview package
+        uses: actions/upload-artifact@v7
+        with:
+          name: Mac-Mouse-Optimizer-preview
+          path: dist/*
+          if-no-files-found: error
