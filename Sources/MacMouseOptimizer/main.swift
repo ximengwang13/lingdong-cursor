@@ -659,6 +659,7 @@ final class CursorSkinOverlay {
     private var skinImage: NSImage?
     private var defaultObservers: [NSObjectProtocol] = []
     private var workspaceObservers: [NSObjectProtocol] = []
+    private var displayHideCount = 0
     private var cursorMaintenanceFrame = 0
     private var pendingDeferredReplacement = false
     private var isSystemCursorHidden = false
@@ -1006,21 +1007,47 @@ final class CursorSkinOverlay {
     }
 
     private func hideSystemCursor() {
-        guard skinImage != nil, window != nil, !isOverlayPausedForModal, !isSystemCursorHidden else {
+        guard skinImage != nil, window != nil, !isOverlayPausedForModal else {
             return
         }
 
-        NSCursor.hide()
-        isSystemCursorHidden = true
+        if !isSystemCursorHidden {
+            NSCursor.hide()
+            isSystemCursorHidden = true
+        }
+
+        compactDisplayHideCountIfNeeded()
+        if CGDisplayHideCursor(CGMainDisplayID()) == .success {
+            displayHideCount += 1
+        }
     }
 
     private func showSystemCursor() {
+        for _ in 0..<displayHideCount {
+            CGDisplayShowCursor(CGMainDisplayID())
+        }
+        displayHideCount = 0
+
         guard isSystemCursorHidden else {
             return
         }
 
         NSCursor.unhide()
         isSystemCursorHidden = false
+    }
+
+    private func compactDisplayHideCountIfNeeded() {
+        let maximumBalancedHides = 8
+
+        guard displayHideCount > maximumBalancedHides else {
+            return
+        }
+
+        let extraHideCount = displayHideCount - 1
+        for _ in 0..<extraHideCount {
+            CGDisplayShowCursor(CGMainDisplayID())
+        }
+        displayHideCount = 1
     }
 
     private func applyReplacementCursor() {
