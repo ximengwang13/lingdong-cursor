@@ -1,7 +1,9 @@
 import AppKit
 import ApplicationServices
 import CoreGraphics
+import Darwin
 import Foundation
+import ObjectiveC
 import QuartzCore
 import UniformTypeIdentifiers
 
@@ -87,6 +89,34 @@ private enum TransparentImageRenderer {
             shouldInterpolate: true,
             intent: .defaultIntent
         )
+    }
+}
+
+private enum BackgroundCursorSetter {
+    private static let selector = NSSelectorFromString("javaSetAllowsCursorSetInBackground:")
+    private static var didAttemptRuntimeLoad = false
+
+    static func setAllowed(_ allowed: Bool) -> Bool {
+        loadRuntimeIfNeeded()
+        guard let method = class_getClassMethod(NSCursor.self, selector) else {
+            return false
+        }
+
+        typealias Setter = @convention(c) (AnyClass, Selector, ObjCBool) -> Void
+        let implementation = method_getImplementation(method)
+        let setter = unsafeBitCast(implementation, to: Setter.self)
+        setter(NSCursor.self, selector, ObjCBool(allowed))
+        return true
+    }
+
+    private static func loadRuntimeIfNeeded() {
+        guard !didAttemptRuntimeLoad else {
+            return
+        }
+
+        didAttemptRuntimeLoad = true
+        _ = Bundle(path: "/System/Library/Frameworks/JavaRuntimeSupport.framework")?.load()
+        _ = dlopen("/System/Library/Frameworks/JavaRuntimeSupport.framework/JavaRuntimeSupport", RTLD_NOW | RTLD_GLOBAL)
     }
 }
 
@@ -663,6 +693,7 @@ final class CursorSkinOverlay {
     private var cursorMaintenanceFrame = 0
     private var pendingDeferredReplacement = false
     private var isSystemCursorHidden = false
+    private var isBackgroundCursorSetAllowed = false
     private var isOverlayPausedForModal = false
 
     var displaySize: CGFloat = 42 {
@@ -702,6 +733,7 @@ final class CursorSkinOverlay {
         skinView.setImage(skinImage)
         skinView.setDisplaySize(displaySize)
         updateReplacementCursor()
+        allowBackgroundCursorSetIfAvailable()
         rebuildWindow()
         updateOverlayPosition()
         hideSystemCursor()
@@ -727,6 +759,7 @@ final class CursorSkinOverlay {
         removeObservers()
         showSystemCursor()
         restoreSystemCursor()
+        restoreBackgroundCursorSetPolicy()
         skinView.clear()
         window?.orderOut(nil)
         window = nil
@@ -741,6 +774,7 @@ final class CursorSkinOverlay {
         isOverlayPausedForModal = true
         showSystemCursor()
         restoreSystemCursor()
+        restoreBackgroundCursorSetPolicy()
         skinView.clear()
         window?.orderOut(nil)
     }
@@ -754,6 +788,7 @@ final class CursorSkinOverlay {
         rebuildWindowIfNeeded()
         window?.orderFrontRegardless()
         updateOverlayPosition()
+        allowBackgroundCursorSetIfAvailable()
         hideSystemCursor()
         applyReplacementCursor()
     }
@@ -1060,6 +1095,23 @@ final class CursorSkinOverlay {
 
     private func restoreSystemCursor() {
         NSCursor.arrow.set()
+    }
+
+    private func allowBackgroundCursorSetIfAvailable() {
+        guard !isBackgroundCursorSetAllowed else {
+            return
+        }
+
+        isBackgroundCursorSetAllowed = BackgroundCursorSetter.setAllowed(true)
+    }
+
+    private func restoreBackgroundCursorSetPolicy() {
+        guard isBackgroundCursorSetAllowed else {
+            return
+        }
+
+        _ = BackgroundCursorSetter.setAllowed(false)
+        isBackgroundCursorSetAllowed = false
     }
 
     private func updateReplacementCursor() {
