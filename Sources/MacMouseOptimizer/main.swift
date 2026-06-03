@@ -1283,6 +1283,7 @@ final class CursorSkinCropController: NSObject {
             defer: false
         )
         window.center()
+        window.level = .normal
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 420, height: 430)
         window.title = "剪裁鼠标皮肤"
@@ -1918,6 +1919,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var collapsedWindow: NSWindow?
     private var cursorSkinCropController: CursorSkinCropController?
     private var cursorSkinUploadID = 0
+    private var isCursorSkinCropWindowActive = false
     private var permissionPollTimer: Timer?
     private var permissionPollDeadline: Date?
     private var pendingRealtimeStart = false
@@ -2212,6 +2214,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return collapsedPanel
     }
 
+    private func beginCursorSkinCropWindow() {
+        guard !isCursorSkinCropWindowActive else {
+            return
+        }
+
+        isCursorSkinCropWindowActive = true
+        window?.level = .normal
+        mouseOptionsWindow?.level = .normal
+        collapsedWindow?.level = .normal
+    }
+
+    private func endCursorSkinCropWindow() {
+        guard isCursorSkinCropWindowActive else {
+            return
+        }
+
+        isCursorSkinCropWindowActive = false
+        window?.level = .floating
+        mouseOptionsWindow?.level = .floating
+        collapsedWindow?.level = .floating
+    }
+
     private func positionCollapsedWindow(_ collapsedPanel: NSWindow) {
         let visibleFrame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 320, height: 240)
         let margin: CGFloat = 18
@@ -2401,6 +2425,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
             cursorSkinUploadID += 1
             cursorSkinCropController = nil
+            endCursorSkinCropWindow()
             applyCursorSkin(croppedImage)
         }, cancelHandler: { [weak self] in
             guard let self else {
@@ -2409,6 +2434,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
             cursorSkinUploadID += 1
             cursorSkinCropController = nil
+            endCursorSkinCropWindow()
             resumeCursorSkinAfterUploadIfNeeded(shouldResumeSkinAfterUpload)
         }) { [weak self] cropController in
             guard let self, uploadID == cursorSkinUploadID else {
@@ -2416,6 +2442,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
 
             cursorSkinCropController = cropController
+            beginCursorSkinCropWindow()
             cropController.show()
             skinStatus.stringValue = "请在剪裁窗口点击应用皮肤"
             showOptionsDetail("请在剪裁窗口点击应用皮肤。")
