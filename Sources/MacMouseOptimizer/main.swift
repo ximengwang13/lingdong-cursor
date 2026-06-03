@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import CoreGraphics
+import CoreImage
 import Darwin
 import Foundation
 import ObjectiveC
@@ -97,6 +98,19 @@ private enum BackgroundCursorSetter {
     private static let selector = NSSelectorFromString("javaSetAllowsCursorSetInBackground:")
     private static var didAttemptRuntimeLoad = false
 
+    static func cursor(selectorName: String) -> NSCursor? {
+        loadRuntimeIfNeeded()
+        let selector = NSSelectorFromString(selectorName)
+        guard let method = class_getClassMethod(NSCursor.self, selector) else {
+            return nil
+        }
+
+        typealias Getter = @convention(c) (AnyClass, Selector) -> AnyObject?
+        let implementation = method_getImplementation(method)
+        let getter = unsafeBitCast(implementation, to: Getter.self)
+        return getter(NSCursor.self, selector) as? NSCursor
+    }
+
     static func setAllowed(_ allowed: Bool) -> Bool {
         loadRuntimeIfNeeded()
         guard let method = class_getClassMethod(NSCursor.self, selector) else {
@@ -118,6 +132,83 @@ private enum BackgroundCursorSetter {
         didAttemptRuntimeLoad = true
         _ = Bundle(path: "/System/Library/Frameworks/JavaRuntimeSupport.framework")?.load()
         _ = dlopen("/System/Library/Frameworks/JavaRuntimeSupport.framework/JavaRuntimeSupport", RTLD_NOW | RTLD_GLOBAL)
+    }
+}
+
+private enum CursorSkinRole: String, CaseIterable {
+    case normal
+    case loading
+    case busy
+
+    var title: String {
+        switch self {
+        case .normal:
+            return "正常"
+        case .loading:
+            return "加载"
+        case .busy:
+            return "忙碌"
+        }
+    }
+}
+
+private struct CursorImageSignature: Hashable {
+    let width: Int
+    let height: Int
+    let pixels: Data
+
+    init?(image: NSImage) {
+        var proposedRect = NSRect(origin: .zero, size: image.size)
+        guard let cgImage = image.cgImage(forProposedRect: &proposedRect, context: nil, hints: nil),
+              let buffer = TransparentImageRenderer.draw(
+                cgImage,
+                width: max(1, cgImage.width),
+                height: max(1, cgImage.height),
+                interpolationQuality: .none
+              ) else {
+            return nil
+        }
+
+        width = buffer.width
+        height = buffer.height
+        pixels = Data(buffer.pixels)
+    }
+}
+
+private enum SystemCursorRoleDetector {
+    private static let loadingSignatures = signatures(from: [
+        "busyButClickableCursor",
+        "javaBusyButClickableCursor"
+    ])
+    private static let busySignatures = signatures(from: [
+        "operationNotAllowedCursor"
+    ])
+
+    static func detectedRole() -> CursorSkinRole? {
+        let currentCursor = NSCursor.currentSystem ?? NSCursor.current
+        guard let signature = CursorImageSignature(image: currentCursor.image) else {
+            return nil
+        }
+
+        if loadingSignatures.contains(signature) {
+            return .loading
+        }
+
+        if busySignatures.contains(signature) {
+            return .busy
+        }
+
+        return nil
+    }
+
+    private static func signatures(from selectorNames: [String]) -> Set<CursorImageSignature> {
+        Set(selectorNames.compactMap { selectorName in
+            guard let cursor = BackgroundCursorSetter.cursor(selectorName: selectorName) else {
+                return nil
+            }
+
+            return CursorImageSignature(image: cursor.image)
+        })
     }
 }
 
@@ -380,14 +471,35 @@ final class MouseEventOptimizer {
 final class CursorTrailView: NSView {
     var screenFrame: NSRect = .zero
 
-    private let maxLayers = 10
-    private let cursorSize = CGSize(width: 28, height: 36)
-    private let animationDuration: CFTimeInterval = 0.34
-    private var cursorLayers: [CAShapeLayer] = []
+    private struct TrailCursorStyle {
+        let image: CGImage
+        let blurredImage: CGImage
+        let size: CGSize
+        let hotSpot: CGPoint
+    }
+
+    private let maxLayers = 12
+    private let animationDuration: CFTimeInterval = 0.36
+    private let blurPadding: CGFloat = 8
+    private var cursorLayers: [CALayer] = []
+    private var customCursorStyle: TrailCursorStyle?
     private var nextLayerIndex = 0
 
     override var isOpaque: Bool {
         false
+    }
+
+    func setCustomCursorImage(_ image: NSImage?, displaySize: CGFloat) {
+        guard let image, let style = Self.trailStyle(
+            from: image,
+            displaySize: CGSize(width: displaySize, height: displaySize),
+            hotSpot: .zero
+        ) else {
+            customCursorStyle = nil
+            return
+        }
+
+        customCursorStyle = style
     }
 
     func prepareForDisplay() {
@@ -400,30 +512,25 @@ final class CursorTrailView: NSView {
         }
 
         cursorLayers = (0..<maxLayers).map { _ in
-            let cursorLayer = CAShapeLayer()
-            cursorLayer.bounds = CGRect(origin: .zero, size: cursorSize)
-            cursorLayer.anchorPoint = CGPoint(x: 2 / cursorSize.width, y: (cursorSize.height - 2) / cursorSize.height)
-            cursorLayer.path = Self.cursorPath(size: cursorSize)
-            cursorLayer.fillColor = NSColor.white.withAlphaComponent(0.88).cgColor
-            cursorLayer.strokeColor = NSColor.black.withAlphaComponent(0.72).cgColor
-            cursorLayer.lineWidth = 1.35
-            cursorLayer.lineJoin = .round
-            cursorLayer.lineCap = .round
-            cursorLayer.opacity = 0
-            cursorLayer.shadowColor = NSColor.black.cgColor
-            cursorLayer.shadowOffset = CGSize(width: 0, height: -1)
-            cursorLayer.shadowOpacity = 0.25
-            cursorLayer.shadowRadius = 1.5
-            cursorLayer.actions = [
+            let trailLayer = CALayer()
+            trailLayer.opacity = 0
+            trailLayer.masksToBounds = false
+            trailLayer.shouldRasterize = true
+            trailLayer.rasterizationScale = NSScreen.main?.backingScaleFactor ?? 2
+            trailLayer.actions = [
+                "anchorPoint": NSNull(),
                 "bounds": NSNull(),
-                "fillColor": NSNull(),
                 "opacity": NSNull(),
                 "position": NSNull(),
-                "strokeColor": NSNull(),
                 "transform": NSNull()
             ]
-            layer?.addSublayer(cursorLayer)
-            return cursorLayer
+
+            let blurredLayer = Self.makeImageLayer()
+            let sharpLayer = Self.makeImageLayer()
+            trailLayer.addSublayer(blurredLayer)
+            trailLayer.addSublayer(sharpLayer)
+            layer?.addSublayer(trailLayer)
+            return trailLayer
         }
     }
 
@@ -433,23 +540,50 @@ final class CursorTrailView: NSView {
             return
         }
 
+        let style = currentCursorStyle()
         let localPoint = CGPoint(
             x: point.x - screenFrame.origin.x,
             y: point.y - screenFrame.origin.y
         )
         let normalizedSpeed = min(max(speed / 1200.0, 0.0), 1.0)
-        let startOpacity = Float(0.34 + normalizedSpeed * 0.16)
-        let startScale = CGFloat(0.96 + normalizedSpeed * 0.08)
+        let startOpacity = Float(0.28 + normalizedSpeed * 0.16)
+        let startScale = CGFloat(1.00 + normalizedSpeed * 0.06)
+        let endScale = CGFloat(0.92)
+        let paddedSize = CGSize(
+            width: style.size.width + blurPadding * 2,
+            height: style.size.height + blurPadding * 2
+        )
+        let anchorPoint = CGPoint(
+            x: (style.hotSpot.x + blurPadding) / paddedSize.width,
+            y: (style.size.height - style.hotSpot.y + blurPadding) / paddedSize.height
+        )
 
         let cursorLayer = cursorLayers[nextLayerIndex]
         nextLayerIndex = (nextLayerIndex + 1) % cursorLayers.count
 
         cursorLayer.removeAllAnimations()
+        cursorLayer.sublayers?.forEach { $0.removeAllAnimations() }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        cursorLayer.bounds = CGRect(origin: .zero, size: paddedSize)
+        cursorLayer.anchorPoint = anchorPoint
         cursorLayer.position = localPoint
         cursorLayer.opacity = 0
-        cursorLayer.transform = CATransform3DMakeScale(0.82, 0.82, 1)
+        cursorLayer.transform = CATransform3DMakeScale(endScale, endScale, 1)
+        if let blurredLayer = cursorLayer.sublayers?.first, let sharpLayer = cursorLayer.sublayers?.last {
+            let imageFrame = CGRect(
+                x: blurPadding,
+                y: blurPadding,
+                width: style.size.width,
+                height: style.size.height
+            )
+            blurredLayer.contents = style.blurredImage
+            blurredLayer.frame = imageFrame
+            blurredLayer.opacity = 0
+            sharpLayer.contents = style.image
+            sharpLayer.frame = imageFrame
+            sharpLayer.opacity = 0
+        }
         CATransaction.commit()
 
         let fade = CABasicAnimation(keyPath: "opacity")
@@ -458,7 +592,7 @@ final class CursorTrailView: NSView {
 
         let scale = CABasicAnimation(keyPath: "transform.scale")
         scale.fromValue = startScale
-        scale.toValue = 0.82
+        scale.toValue = endScale
 
         let group = CAAnimationGroup()
         group.animations = [fade, scale]
@@ -467,33 +601,144 @@ final class CursorTrailView: NSView {
         group.isRemovedOnCompletion = false
         group.fillMode = .forwards
         cursorLayer.add(group, forKey: "trailFade")
+
+        if let blurredLayer = cursorLayer.sublayers?.first, let sharpLayer = cursorLayer.sublayers?.last {
+            let sharpFade = CAKeyframeAnimation(keyPath: "opacity")
+            sharpFade.values = [1.0, 0.48, 0.0]
+            sharpFade.keyTimes = [0.0, 0.36, 1.0]
+            sharpFade.duration = animationDuration
+            sharpFade.timingFunctions = [
+                CAMediaTimingFunction(name: .easeOut),
+                CAMediaTimingFunction(name: .easeIn)
+            ]
+            sharpFade.isRemovedOnCompletion = false
+            sharpFade.fillMode = .forwards
+            sharpLayer.add(sharpFade, forKey: "sharpFade")
+
+            let blurFade = CAKeyframeAnimation(keyPath: "opacity")
+            blurFade.values = [0.16, 0.92, 0.0]
+            blurFade.keyTimes = [0.0, 0.58, 1.0]
+            blurFade.duration = animationDuration
+            blurFade.timingFunctions = [
+                CAMediaTimingFunction(name: .easeOut),
+                CAMediaTimingFunction(name: .easeIn)
+            ]
+            blurFade.isRemovedOnCompletion = false
+            blurFade.fillMode = .forwards
+            blurredLayer.add(blurFade, forKey: "blurFade")
+        }
     }
 
     func clear() {
         cursorLayers.forEach { cursorLayer in
             cursorLayer.removeAllAnimations()
             cursorLayer.opacity = 0
+            cursorLayer.sublayers?.forEach { imageLayer in
+                imageLayer.removeAllAnimations()
+                imageLayer.opacity = 0
+            }
         }
         nextLayerIndex = 0
     }
 
-    private static func cursorPath(size: CGSize) -> CGPath {
-        let height = size.height
-        let path = CGMutablePath()
-
-        func point(_ x: CGFloat, _ topY: CGFloat) -> CGPoint {
-            CGPoint(x: x, y: height - topY)
+    private func currentCursorStyle() -> TrailCursorStyle {
+        if let customCursorStyle {
+            return customCursorStyle
         }
 
-        path.move(to: point(2, 2))
-        path.addLine(to: point(2, 30))
-        path.addLine(to: point(9.5, 22.2))
-        path.addLine(to: point(14.7, 34.5))
-        path.addLine(to: point(20.0, 32.2))
-        path.addLine(to: point(14.6, 20.6))
-        path.addLine(to: point(25.5, 20.2))
-        path.closeSubpath()
-        return path
+        let cursor = NSCursor.currentSystem ?? NSCursor.current
+        if let style = Self.trailStyle(from: cursor.image, hotSpot: cursor.hotSpot) {
+            return style
+        }
+
+        return Self.trailStyle(from: NSCursor.arrow.image, hotSpot: NSCursor.arrow.hotSpot)
+            ?? TrailCursorStyle(
+                image: Self.emptyCursorImage(),
+                blurredImage: Self.emptyCursorImage(),
+                size: CGSize(width: 1, height: 1),
+                hotSpot: .zero
+            )
+    }
+
+    private static func trailStyle(
+        from image: NSImage,
+        displaySize: CGSize? = nil,
+        hotSpot: CGPoint
+    ) -> TrailCursorStyle? {
+        var proposedRect = NSRect(origin: .zero, size: image.size)
+        guard let cgImage = image.cgImage(forProposedRect: &proposedRect, context: nil, hints: nil) else {
+            return nil
+        }
+
+        let size = displaySize ?? image.size
+        guard size.width > 0, size.height > 0 else {
+            return nil
+        }
+
+        let imageWidth = max(image.size.width, 1)
+        let imageHeight = max(image.size.height, 1)
+        let scaledHotSpot = CGPoint(
+            x: hotSpot.x * size.width / imageWidth,
+            y: hotSpot.y * size.height / imageHeight
+        )
+
+        return TrailCursorStyle(
+            image: cgImage,
+            blurredImage: blurredCursorImage(from: cgImage),
+            size: size,
+            hotSpot: scaledHotSpot
+        )
+    }
+
+    private static func makeImageLayer() -> CALayer {
+        let imageLayer = CALayer()
+        imageLayer.contentsGravity = .resizeAspect
+        imageLayer.isOpaque = false
+        imageLayer.masksToBounds = false
+        imageLayer.actions = [
+            "bounds": NSNull(),
+            "contents": NSNull(),
+            "frame": NSNull(),
+            "opacity": NSNull(),
+            "position": NSNull()
+        ]
+        return imageLayer
+    }
+
+    private static func blurredCursorImage(from image: CGImage) -> CGImage {
+        let inputImage = CIImage(cgImage: image)
+        guard let blurFilter = CIFilter(name: "CIGaussianBlur") else {
+            return image
+        }
+
+        blurFilter.setValue(inputImage, forKey: kCIInputImageKey)
+        blurFilter.setValue(4.6, forKey: kCIInputRadiusKey)
+        guard let outputImage = blurFilter.outputImage?.cropped(to: inputImage.extent),
+              let blurredImage = blurContext.createCGImage(outputImage, from: inputImage.extent) else {
+            return image
+        }
+
+        return blurredImage
+    }
+
+    private static let blurContext = CIContext(options: nil)
+
+    private static func emptyCursorImage() -> CGImage {
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        var pixel: UInt32 = 0
+        guard let context = CGContext(
+            data: &pixel,
+            width: 1,
+            height: 1,
+            bitsPerComponent: 8,
+            bytesPerRow: 4,
+            space: colorSpace,
+            bitmapInfo: transparentBitmapInfo.rawValue
+        ), let image = context.makeImage() else {
+            preconditionFailure("Unable to create fallback cursor image")
+        }
+
+        return image
     }
 }
 
@@ -507,6 +752,10 @@ final class CursorTrailOverlay {
 
     var isEnabled: Bool {
         timer != nil
+    }
+
+    func setCustomCursorImage(_ image: NSImage?, displaySize: CGFloat) {
+        trailView.setCustomCursorImage(image, displaySize: displaySize)
     }
 
     func start() {
@@ -681,13 +930,13 @@ final class CursorSkinView: NSView {
 
 final class CursorSkinOverlay {
     private let skinView = CursorSkinView()
-    private var replacementCursor: NSCursor?
     private var window: NSWindow?
     private var timer: Timer?
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var globalMouseMonitor: Any?
-    private var skinImage: NSImage?
+    private var skinImages: [CursorSkinRole: NSImage] = [:]
+    private var replacementCursors: [CursorSkinRole: NSCursor] = [:]
     private var defaultObservers: [NSObjectProtocol] = []
     private var workspaceObservers: [NSObjectProtocol] = []
     private var displayHideCount = 0
@@ -696,17 +945,29 @@ final class CursorSkinOverlay {
     private var isSystemCursorHidden = false
     private var isBackgroundCursorSetAllowed = false
     private var isOverlayPausedForModal = false
+    private var activeSkinRole: CursorSkinRole = .normal
+
+    var activeSkinChanged: (() -> Void)?
 
     var displaySize: CGFloat = 42 {
         didSet {
             skinView.setDisplaySize(displaySize)
-            updateReplacementCursor()
+            updateReplacementCursors()
+            refreshActiveSkin()
             applyReplacementCursor()
         }
     }
 
     var hasImage: Bool {
-        skinImage != nil
+        hasImage(for: .normal)
+    }
+
+    var currentCursorImage: NSImage? {
+        guard let skinImage = activeSkinImage() else {
+            return nil
+        }
+
+        return Self.cursorImage(from: skinImage, side: displaySize)
     }
 
     var isEnabled: Bool {
@@ -714,26 +975,38 @@ final class CursorSkinOverlay {
     }
 
     func setImage(_ image: NSImage) {
-        skinImage = image
-        skinView.setImage(image)
+        setImage(image, for: .normal)
+    }
+
+    fileprivate func setImage(_ image: NSImage, for role: CursorSkinRole) {
+        skinImages[role] = image
         skinView.setDisplaySize(displaySize)
-        updateReplacementCursor()
+        updateReplacementCursor(for: role)
+        updateActiveSkinRoleIfNeeded()
+        refreshActiveSkin()
+        if role == activeSkinRole || role == .normal {
+            activeSkinChanged?()
+        }
+    }
+
+    fileprivate func hasImage(for role: CursorSkinRole) -> Bool {
+        skinImages[role] != nil
     }
 
     func start() throws {
-        guard let skinImage else {
-            throw RuntimeError("请先上传并剪裁一张鼠标皮肤图片。")
+        guard hasImage else {
+            throw RuntimeError("请先上传并剪裁一张正常鼠标皮肤图片。")
         }
         guard !isEnabled else {
-            setImage(skinImage)
             resumeAfterModal()
             return
         }
 
         isOverlayPausedForModal = false
-        skinView.setImage(skinImage)
         skinView.setDisplaySize(displaySize)
-        updateReplacementCursor()
+        activeSkinRole = .normal
+        updateActiveSkinRoleIfNeeded()
+        refreshActiveSkin()
         allowBackgroundCursorSetIfAvailable()
         rebuildWindow()
         updateOverlayPosition()
@@ -781,13 +1054,14 @@ final class CursorSkinOverlay {
     }
 
     func resumeAfterModal() {
-        guard isEnabled, skinImage != nil else {
+        guard isEnabled, hasImage else {
             return
         }
 
         isOverlayPausedForModal = false
         rebuildWindowIfNeeded()
         window?.orderFrontRegardless()
+        updateActiveSkinRoleIfNeeded()
         updateOverlayPosition()
         allowBackgroundCursorSetIfAvailable()
         hideSystemCursor()
@@ -808,6 +1082,7 @@ final class CursorSkinOverlay {
             return
         }
 
+        updateActiveSkinRoleIfNeeded()
         updateOverlayPosition(at: Self.appKitPoint(fromQuartzPoint: event.location))
         applyReplacementCursor()
         scheduleDeferredCursorReplacement()
@@ -862,6 +1137,7 @@ final class CursorSkinOverlay {
             return
         }
 
+        updateActiveSkinRoleIfNeeded()
         updateOverlayPosition()
         applyReplacementCursor()
         cursorMaintenanceFrame = (cursorMaintenanceFrame + 1) % 9
@@ -1009,7 +1285,7 @@ final class CursorSkinOverlay {
     }
 
     private func updateOverlayPosition(at point: CGPoint? = nil) {
-        guard skinImage != nil, window != nil, !isOverlayPausedForModal else {
+        guard activeSkinImage() != nil, window != nil, !isOverlayPausedForModal else {
             return
         }
 
@@ -1043,7 +1319,7 @@ final class CursorSkinOverlay {
     }
 
     private func hideSystemCursor() {
-        guard skinImage != nil, window != nil, !isOverlayPausedForModal else {
+        guard activeSkinImage() != nil, window != nil, !isOverlayPausedForModal else {
             return
         }
 
@@ -1087,7 +1363,7 @@ final class CursorSkinOverlay {
     }
 
     private func applyReplacementCursor() {
-        guard isEnabled, let replacementCursor else {
+        guard isEnabled, let replacementCursor = activeReplacementCursor() else {
             return
         }
 
@@ -1115,13 +1391,58 @@ final class CursorSkinOverlay {
         isBackgroundCursorSetAllowed = false
     }
 
-    private func updateReplacementCursor() {
-        guard let skinImage else {
-            replacementCursor = nil
+    private func updateActiveSkinRoleIfNeeded() {
+        let detectedRole = SystemCursorRoleDetector.detectedRole()
+        let desiredRole: CursorSkinRole
+
+        if let detectedRole, hasImage(for: detectedRole) {
+            desiredRole = detectedRole
+        } else if detectedRole == .loading, hasImage(for: .busy) {
+            desiredRole = .busy
+        } else {
+            desiredRole = .normal
+        }
+
+        guard desiredRole != activeSkinRole else {
             return
         }
 
-        replacementCursor = NSCursor(
+        activeSkinRole = desiredRole
+        refreshActiveSkin()
+        activeSkinChanged?()
+    }
+
+    private func refreshActiveSkin() {
+        guard let image = activeSkinImage() else {
+            skinView.clear()
+            return
+        }
+
+        skinView.setImage(image)
+        skinView.setDisplaySize(displaySize)
+    }
+
+    private func activeSkinImage() -> NSImage? {
+        skinImages[activeSkinRole] ?? skinImages[.normal]
+    }
+
+    private func activeReplacementCursor() -> NSCursor? {
+        replacementCursors[activeSkinRole] ?? replacementCursors[.normal]
+    }
+
+    private func updateReplacementCursors() {
+        for role in CursorSkinRole.allCases {
+            updateReplacementCursor(for: role)
+        }
+    }
+
+    private func updateReplacementCursor(for role: CursorSkinRole) {
+        guard let skinImage = skinImages[role] else {
+            replacementCursors[role] = nil
+            return
+        }
+
+        replacementCursors[role] = NSCursor(
             image: Self.cursorImage(from: skinImage, side: displaySize),
             hotSpot: NSPoint(x: 0, y: 0)
         )
@@ -1948,6 +2269,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
+        cursorSkinOverlay.activeSkinChanged = { [weak self] in
+            self?.syncCursorTrailStyle()
+        }
         configureControls()
         buildWindow()
         refreshStatuses()
@@ -2125,7 +2449,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         root.addArrangedSubview(mouseTrailCheckbox)
         root.addArrangedSubview(cursorSkinCheckbox)
-        root.addArrangedSubview(makeButton(title: "上传图片并剪裁", action: #selector(selectCursorSkinImage)))
+        root.addArrangedSubview(skinUploadRow())
         root.addArrangedSubview(sliderRow(title: "皮肤大小", slider: skinSizeSlider))
         root.addArrangedSubview(skinStatus)
         root.addArrangedSubview(sliderRow(title: "鼠标灵敏度", slider: mouseSpeedSlider))
@@ -2275,6 +2599,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return stack
     }
 
+    private func skinUploadRow() -> NSView {
+        let row = NSStackView()
+        row.orientation = .horizontal
+        row.spacing = 10
+        row.alignment = .centerY
+        row.addArrangedSubview(makeButton(title: "上传正常", action: #selector(selectNormalCursorSkinImage)))
+        row.addArrangedSubview(makeButton(title: "上传加载", action: #selector(selectLoadingCursorSkinImage)))
+        row.addArrangedSubview(makeButton(title: "上传忙碌", action: #selector(selectBusyCursorSkinImage)))
+        return row
+    }
+
     private func statusRow(title: String, statusLabel: NSTextField, buttonTitle: String, action: Selector) -> NSView {
         let row = NSStackView()
         row.orientation = .horizontal
@@ -2344,7 +2679,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         mouseTrailCheckbox.state = cursorTrailOverlay.isEnabled ? .on : .off
         cursorSkinCheckbox.state = cursorSkinOverlay.isEnabled ? .on : .off
-        skinStatus.stringValue = cursorSkinOverlay.hasImage ? "已选择皮肤" : "未选择皮肤"
+        updateSkinStatus()
         mouseOptionsWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -2368,8 +2703,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    private func skinSummary() -> String {
+        CursorSkinRole.allCases.map { role in
+            "\(role.title)\(cursorSkinOverlay.hasImage(for: role) ? "已设置" : "未设置")"
+        }.joined(separator: "  ")
+    }
+
+    private func updateSkinStatus(prefix: String? = nil) {
+        let size = Int(skinSizeSlider.doubleValue)
+        if let prefix {
+            skinStatus.stringValue = "\(prefix)，\(skinSummary())，大小 \(size)"
+        } else {
+            skinStatus.stringValue = "\(skinSummary())，大小 \(size)"
+        }
+    }
+
+    private func syncCursorTrailStyle() {
+        if cursorSkinOverlay.isEnabled, let image = cursorSkinOverlay.currentCursorImage {
+            cursorTrailOverlay.setCustomCursorImage(image, displaySize: cursorSkinOverlay.displaySize)
+        } else {
+            cursorTrailOverlay.setCustomCursorImage(nil, displaySize: CGFloat(skinSizeSlider.doubleValue))
+        }
+    }
+
     @objc private func toggleMouseTrail() {
         if mouseTrailCheckbox.state == .on {
+            syncCursorTrailStyle()
             cursorTrailOverlay.start()
             showDetail("鼠标残影已开启。")
             showOptionsDetail("鼠标残影已开启。")
@@ -2381,17 +2740,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func selectCursorSkinImage() {
+        selectCursorSkinImage(for: .normal)
+    }
+
+    @objc private func selectNormalCursorSkinImage() {
+        selectCursorSkinImage(for: .normal)
+    }
+
+    @objc private func selectLoadingCursorSkinImage() {
+        selectCursorSkinImage(for: .loading)
+    }
+
+    @objc private func selectBusyCursorSkinImage() {
+        selectCursorSkinImage(for: .busy)
+    }
+
+    private func selectCursorSkinImage(for role: CursorSkinRole) {
         cursorSkinUploadID += 1
         let uploadID = cursorSkinUploadID
         let shouldResumeSkinAfterUpload = cursorSkinOverlay.isEnabled
         if shouldResumeSkinAfterUpload {
             cursorSkinOverlay.pauseForModal()
             cursorSkinCheckbox.state = .on
-            skinStatus.stringValue = "正在选择新皮肤..."
+            updateSkinStatus(prefix: "正在选择\(role.title)皮肤")
         }
 
         let panel = NSOpenPanel()
-        panel.title = "选择鼠标皮肤图片"
+        panel.title = "选择\(role.title)鼠标皮肤图片"
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.allowedContentTypes = [.image]
@@ -2416,8 +2791,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
 
-        skinStatus.stringValue = "正在准备剪裁窗口..."
-        showOptionsDetail("正在准备剪裁窗口...")
+        updateSkinStatus(prefix: "正在准备\(role.title)皮肤剪裁窗口")
+        showOptionsDetail("正在准备\(role.title)皮肤剪裁窗口...")
 
         CursorSkinCropController.makeAsync(from: cgImage, applyHandler: { [weak self] croppedImage in
             guard let self else {
@@ -2427,7 +2802,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             cursorSkinUploadID += 1
             cursorSkinCropController = nil
             endCursorSkinCropWindow()
-            applyCursorSkin(croppedImage)
+            applyCursorSkin(croppedImage, for: role)
         }, cancelHandler: { [weak self] in
             guard let self else {
                 return
@@ -2445,20 +2820,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             cursorSkinCropController = cropController
             beginCursorSkinCropWindow()
             cropController.show()
-            skinStatus.stringValue = "请在剪裁窗口点击应用皮肤"
-            showOptionsDetail("请在剪裁窗口点击应用皮肤。")
+            skinStatus.stringValue = "请在剪裁窗口点击应用\(role.title)皮肤"
+            showOptionsDetail("请在剪裁窗口点击应用\(role.title)皮肤。")
         }
     }
 
     private func resumeCursorSkinAfterUploadIfNeeded(_ shouldResume: Bool) {
         guard shouldResume, cursorSkinOverlay.hasImage else {
-            skinStatus.stringValue = cursorSkinOverlay.hasImage ? "已选择皮肤" : "未选择皮肤"
+            updateSkinStatus()
             return
         }
 
         cursorSkinOverlay.resumeAfterModal()
         cursorSkinCheckbox.state = .on
-        skinStatus.stringValue = "已恢复原皮肤，大小 \(Int(skinSizeSlider.doubleValue))"
+        updateSkinStatus(prefix: "已恢复原皮肤")
         showOptionsDetail("已恢复原皮肤。")
     }
 
@@ -2466,23 +2841,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if cursorSkinCheckbox.state == .on {
             guard cursorSkinOverlay.hasImage else {
                 cursorSkinCheckbox.state = .off
-                showDetail("请先上传并剪裁一张鼠标皮肤图片。")
-                showOptionsDetail("请先上传并剪裁图片。")
+                showDetail("请先上传并剪裁一张正常鼠标皮肤图片。")
+                showOptionsDetail("请先上传正常皮肤。")
                 selectCursorSkinImage()
                 return
             }
 
             do {
                 try cursorSkinOverlay.start()
+                syncCursorTrailStyle()
                 showDetail("鼠标皮肤已开启。")
                 showOptionsDetail("鼠标皮肤已开启。")
             } catch {
                 cursorSkinCheckbox.state = .off
+                syncCursorTrailStyle()
                 showDetail("开启鼠标皮肤失败：\(error.localizedDescription)")
                 showOptionsDetail("开启失败：\(error.localizedDescription)")
             }
         } else {
             cursorSkinOverlay.stop()
+            syncCursorTrailStyle()
             showDetail("鼠标皮肤已关闭。")
             showOptionsDetail("鼠标皮肤已关闭。")
         }
@@ -2490,22 +2868,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc private func skinSizeChanged() {
         cursorSkinOverlay.displaySize = CGFloat(skinSizeSlider.doubleValue)
-        skinStatus.stringValue = cursorSkinOverlay.hasImage ? "已选择皮肤，大小 \(Int(skinSizeSlider.doubleValue))" : "未选择皮肤"
+        syncCursorTrailStyle()
+        updateSkinStatus()
     }
 
-    private func applyCursorSkin(_ image: NSImage) {
+    private func applyCursorSkin(_ image: NSImage, for role: CursorSkinRole) {
         cursorSkinOverlay.displaySize = CGFloat(skinSizeSlider.doubleValue)
-        cursorSkinOverlay.setImage(image)
+        cursorSkinOverlay.setImage(image, for: role)
+
+        guard role == .normal || cursorSkinOverlay.hasImage else {
+            cursorSkinCheckbox.state = .off
+            syncCursorTrailStyle()
+            updateSkinStatus(prefix: "已保存\(role.title)皮肤，请再上传正常皮肤")
+            showDetail("已保存\(role.title)皮肤；开启前还需要上传正常皮肤。")
+            showOptionsDetail("请再上传正常皮肤。")
+            return
+        }
+
         cursorSkinCheckbox.state = .on
-        skinStatus.stringValue = "已应用皮肤，大小 \(Int(skinSizeSlider.doubleValue))"
+        updateSkinStatus(prefix: "已应用\(role.title)皮肤")
 
         do {
             try cursorSkinOverlay.start()
-            showDetail("鼠标皮肤已应用。")
-            showOptionsDetail("鼠标皮肤已应用。")
+            syncCursorTrailStyle()
+            showDetail("\(role.title)鼠标皮肤已应用。")
+            showOptionsDetail("\(role.title)鼠标皮肤已应用。")
         } catch {
             cursorSkinCheckbox.state = .off
-            showDetail("应用鼠标皮肤失败：\(error.localizedDescription)")
+            syncCursorTrailStyle()
+            showDetail("应用\(role.title)鼠标皮肤失败：\(error.localizedDescription)")
             showOptionsDetail("应用失败：\(error.localizedDescription)")
         }
     }
@@ -2530,12 +2921,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         do {
             cursorTrailOverlay.stop()
             cursorSkinOverlay.stop()
+            syncCursorTrailStyle()
             eventOptimizer.stop()
             pendingRealtimeStart = false
             scrollBoostEnabled = false
             mouseTrailCheckbox.state = .off
             cursorSkinCheckbox.state = .off
-            skinStatus.stringValue = cursorSkinOverlay.hasImage ? "已选择皮肤" : "未选择皮肤"
+            updateSkinStatus()
             try settingsManager.restoreDefaults()
             showDetail("已关闭鼠标残影，并把当前会话的灵敏度恢复到默认档位。")
             showOptionsDetail("已关闭鼠标残影并恢复默认灵敏度。")
