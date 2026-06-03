@@ -970,6 +970,10 @@ final class CursorSkinOverlay {
         return Self.cursorImage(from: skinImage, side: displaySize)
     }
 
+    fileprivate var currentSkinRole: CursorSkinRole {
+        activeSkinRole
+    }
+
     var isEnabled: Bool {
         timer != nil
     }
@@ -2266,11 +2270,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let naturalScrollCheckbox = NSButton(checkboxWithTitle: "自然滚动", target: nil, action: nil)
     private let realtimeButton = NSButton(title: "启动滚动增强", target: nil, action: nil)
     private let skinStatus = NSTextField(labelWithString: "未选择皮肤")
+    private let skinPreviewImageView = NSImageView()
+    private let skinPreviewLabel = NSTextField(labelWithString: "当前皮肤：未设置")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         cursorSkinOverlay.activeSkinChanged = { [weak self] in
             self?.syncCursorTrailStyle()
+            self?.updateSkinPreview()
         }
         configureControls()
         buildWindow()
@@ -2450,6 +2457,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         root.addArrangedSubview(mouseTrailCheckbox)
         root.addArrangedSubview(cursorSkinCheckbox)
         root.addArrangedSubview(skinUploadRow())
+        root.addArrangedSubview(skinPreviewRow())
         root.addArrangedSubview(sliderRow(title: "皮肤大小", slider: skinSizeSlider))
         root.addArrangedSubview(skinStatus)
         root.addArrangedSubview(sliderRow(title: "鼠标灵敏度", slider: mouseSpeedSlider))
@@ -2479,13 +2487,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         ])
 
         let optionsWindow = makeFloatingWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 430),
+            contentRect: NSRect(x: 0, y: 0, width: 540, height: 500),
             title: "鼠标选项"
         )
         optionsWindow.center()
         optionsWindow.delegate = self
         optionsWindow.isReleasedWhenClosed = false
-        optionsWindow.minSize = NSSize(width: 520, height: 430)
+        optionsWindow.minSize = NSSize(width: 540, height: 500)
         optionsWindow.contentView = view
         return optionsWindow
     }
@@ -2610,6 +2618,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return row
     }
 
+    private func skinPreviewRow() -> NSView {
+        let row = NSStackView()
+        row.orientation = .horizontal
+        row.spacing = 12
+        row.alignment = .centerY
+
+        skinPreviewImageView.imageScaling = .scaleProportionallyUpOrDown
+        skinPreviewImageView.wantsLayer = true
+        skinPreviewImageView.layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
+        skinPreviewImageView.layer?.borderColor = NSColor.separatorColor.cgColor
+        skinPreviewImageView.layer?.borderWidth = 1
+        skinPreviewImageView.layer?.cornerRadius = 6
+        skinPreviewImageView.widthAnchor.constraint(equalToConstant: 56).isActive = true
+        skinPreviewImageView.heightAnchor.constraint(equalToConstant: 56).isActive = true
+
+        skinPreviewLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        skinPreviewLabel.textColor = .labelColor
+
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+
+        row.addArrangedSubview(skinPreviewImageView)
+        row.addArrangedSubview(skinPreviewLabel)
+        row.addArrangedSubview(spacer)
+        updateSkinPreview()
+        return row
+    }
+
     private func statusRow(title: String, statusLabel: NSTextField, buttonTitle: String, action: Selector) -> NSView {
         let row = NSStackView()
         row.orientation = .horizontal
@@ -2715,6 +2751,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             skinStatus.stringValue = "\(prefix)，\(skinSummary())，大小 \(size)"
         } else {
             skinStatus.stringValue = "\(skinSummary())，大小 \(size)"
+        }
+        updateSkinPreview()
+    }
+
+    private func updateSkinPreview() {
+        skinPreviewImageView.image = cursorSkinOverlay.currentCursorImage
+
+        if cursorSkinOverlay.currentCursorImage == nil {
+            skinPreviewLabel.stringValue = "当前皮肤：未设置"
+        } else if cursorSkinOverlay.isEnabled {
+            skinPreviewLabel.stringValue = "当前皮肤：\(cursorSkinOverlay.currentSkinRole.title)"
+        } else {
+            skinPreviewLabel.stringValue = "当前皮肤：\(cursorSkinOverlay.currentSkinRole.title)（未开启）"
         }
     }
 
