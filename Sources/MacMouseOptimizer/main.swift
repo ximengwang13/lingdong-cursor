@@ -10,6 +10,7 @@ import UniformTypeIdentifiers
 private let appName = "Mac Mouse Optimizer"
 private let defaultMouseSpeed = 2.50
 private let defaultScrollSpeed = 0.80
+private let cropWindowLevel = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
 private let transparentBitmapInfo = CGBitmapInfo(
     rawValue: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
 )
@@ -1223,6 +1224,8 @@ final class CursorSkinCropController: NSObject {
     }
 
     func show() {
+        window.level = cropWindowLevel
+        window.orderFrontRegardless()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -1283,7 +1286,9 @@ final class CursorSkinCropController: NSObject {
             defer: false
         )
         window.center()
-        window.level = .normal
+        window.level = cropWindowLevel
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        window.hidesOnDeactivate = false
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 420, height: 430)
         window.title = "剪裁鼠标皮肤"
@@ -2215,14 +2220,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func beginCursorSkinCropWindow() {
-        guard !isCursorSkinCropWindowActive else {
-            return
-        }
-
         isCursorSkinCropWindowActive = true
-        window?.level = .normal
-        mouseOptionsWindow?.level = .normal
-        collapsedWindow?.level = .normal
+        window?.level = .floating
+        mouseOptionsWindow?.level = .floating
+        collapsedWindow?.level = .floating
     }
 
     private func endCursorSkinCropWindow() {
