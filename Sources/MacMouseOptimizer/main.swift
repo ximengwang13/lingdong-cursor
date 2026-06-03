@@ -974,6 +974,14 @@ final class CursorSkinOverlay {
         activeSkinRole
     }
 
+    fileprivate func cursorImage(for role: CursorSkinRole) -> NSImage? {
+        guard let skinImage = skinImages[role] else {
+            return nil
+        }
+
+        return Self.cursorImage(from: skinImage, side: displaySize)
+    }
+
     var isEnabled: Bool {
         timer != nil
     }
@@ -2270,8 +2278,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let naturalScrollCheckbox = NSButton(checkboxWithTitle: "自然滚动", target: nil, action: nil)
     private let realtimeButton = NSButton(title: "启动滚动增强", target: nil, action: nil)
     private let skinStatus = NSTextField(labelWithString: "未选择皮肤")
-    private let skinPreviewImageView = NSImageView()
-    private let skinPreviewLabel = NSTextField(labelWithString: "当前皮肤：未设置")
+    private var skinPreviewImageViews: [CursorSkinRole: NSImageView] = [:]
+    private var skinPreviewLabels: [CursorSkinRole: NSTextField] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
@@ -2621,29 +2629,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func skinPreviewRow() -> NSView {
         let row = NSStackView()
         row.orientation = .horizontal
-        row.spacing = 12
+        row.spacing = 14
         row.alignment = .centerY
+        row.distribution = .fillEqually
 
-        skinPreviewImageView.imageScaling = .scaleProportionallyUpOrDown
-        skinPreviewImageView.wantsLayer = true
-        skinPreviewImageView.layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
-        skinPreviewImageView.layer?.borderColor = NSColor.separatorColor.cgColor
-        skinPreviewImageView.layer?.borderWidth = 1
-        skinPreviewImageView.layer?.cornerRadius = 6
-        skinPreviewImageView.widthAnchor.constraint(equalToConstant: 56).isActive = true
-        skinPreviewImageView.heightAnchor.constraint(equalToConstant: 56).isActive = true
+        for role in CursorSkinRole.allCases {
+            row.addArrangedSubview(skinPreviewCell(for: role))
+        }
 
-        skinPreviewLabel.font = .systemFont(ofSize: 13, weight: .medium)
-        skinPreviewLabel.textColor = .labelColor
-
-        let spacer = NSView()
-        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-
-        row.addArrangedSubview(skinPreviewImageView)
-        row.addArrangedSubview(skinPreviewLabel)
-        row.addArrangedSubview(spacer)
         updateSkinPreview()
         return row
+    }
+
+    private func skinPreviewCell(for role: CursorSkinRole) -> NSView {
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.spacing = 6
+        stack.alignment = .centerX
+
+        let imageView = NSImageView()
+        imageView.imageScaling = .scaleProportionallyUpOrDown
+        imageView.wantsLayer = true
+        imageView.layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
+        imageView.layer?.borderColor = NSColor.separatorColor.cgColor
+        imageView.layer?.borderWidth = 1
+        imageView.layer?.cornerRadius = 6
+        imageView.widthAnchor.constraint(equalToConstant: 56).isActive = true
+        imageView.heightAnchor.constraint(equalToConstant: 56).isActive = true
+
+        let label = NSTextField(labelWithString: role.title)
+        label.font = .systemFont(ofSize: 12, weight: .medium)
+        label.textColor = .secondaryLabelColor
+        label.alignment = .center
+        label.lineBreakMode = .byTruncatingTail
+
+        skinPreviewImageViews[role] = imageView
+        skinPreviewLabels[role] = label
+
+        stack.addArrangedSubview(imageView)
+        stack.addArrangedSubview(label)
+        return stack
     }
 
     private func statusRow(title: String, statusLabel: NSTextField, buttonTitle: String, action: Selector) -> NSView {
@@ -2756,14 +2781,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func updateSkinPreview() {
-        skinPreviewImageView.image = cursorSkinOverlay.currentCursorImage
+        for role in CursorSkinRole.allCases {
+            let roleImage = cursorSkinOverlay.cursorImage(for: role)
+            let isCurrent = cursorSkinOverlay.isEnabled && cursorSkinOverlay.currentSkinRole == role
+            let hasImage = roleImage != nil
 
-        if cursorSkinOverlay.currentCursorImage == nil {
-            skinPreviewLabel.stringValue = "当前皮肤：未设置"
-        } else if cursorSkinOverlay.isEnabled {
-            skinPreviewLabel.stringValue = "当前皮肤：\(cursorSkinOverlay.currentSkinRole.title)"
-        } else {
-            skinPreviewLabel.stringValue = "当前皮肤：\(cursorSkinOverlay.currentSkinRole.title)（未开启）"
+            skinPreviewImageViews[role]?.image = roleImage
+            skinPreviewImageViews[role]?.alphaValue = hasImage ? 1.0 : 0.38
+            skinPreviewImageViews[role]?.layer?.borderColor = isCurrent ? NSColor.controlAccentColor.cgColor : NSColor.separatorColor.cgColor
+            skinPreviewImageViews[role]?.layer?.borderWidth = isCurrent ? 2 : 1
+
+            guard let label = skinPreviewLabels[role] else {
+                continue
+            }
+
+            if isCurrent {
+                label.stringValue = "\(role.title)（当前）"
+                label.textColor = .controlAccentColor
+            } else if hasImage {
+                label.stringValue = role.title
+                label.textColor = .labelColor
+            } else {
+                label.stringValue = "\(role.title)（未设置）"
+                label.textColor = .secondaryLabelColor
+            }
         }
     }
 
