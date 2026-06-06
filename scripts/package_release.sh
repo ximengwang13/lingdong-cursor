@@ -2,13 +2,13 @@
 set -euo pipefail
 
 VERSION="${1:-${VERSION:-1.0.0}}"
-APP_DISPLAY_NAME="Mac Mouse Optimizer"
+APP_DISPLAY_NAME="灵动光标"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="$ROOT_DIR/dist"
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/mac-mouse-release.XXXXXX")"
 APP_PATH="$WORK_DIR/$APP_DISPLAY_NAME.app"
-DMG_NAME="Mac-Mouse-Optimizer-v$VERSION.dmg"
-ZIP_NAME="Mac-Mouse-Optimizer-v$VERSION.zip"
+DMG_NAME="Lingdong-Cursor-v$VERSION.dmg"
+ZIP_NAME="Lingdong-Cursor-v$VERSION.zip"
 
 cleanup() {
   rm -rf "$WORK_DIR"
@@ -41,7 +41,7 @@ hdiutil create \
 )
 
 cat > "$DIST_DIR/RELEASE_NOTES.md" <<EOF
-# Mac Mouse Optimizer $VERSION
+# 灵动光标 $VERSION
 
 下载给普通用户的文件：
 

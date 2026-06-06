@@ -1,4 +1,4 @@
-# Mac Mouse Optimizer
+# 灵动光标
 
 一个给 macOS 外接鼠标使用的轻量优化工具。它可以检查并引导开启系统权限，调整鼠标速度和滚轮速度，并提供实时滚动增强。
 
@@ -8,8 +8,8 @@
 
 1. 打开这个项目的 GitHub 页面。
 2. 进入 **Releases**。
-3. 下载最新版本里的 `Mac-Mouse-Optimizer-v版本号.dmg`。
-4. 双击 `.dmg`，把 `Mac Mouse Optimizer.app` 拖到 `Applications`。
+3. 下载最新版本里的 `Lingdong-Cursor-v版本号.dmg`。
+4. 双击 `.dmg`，把 `灵动光标.app` 拖到 `Applications`。
 5. 第一次打开时，如果 macOS 提示无法验证开发者，请右键点击应用并选择「打开」。
 6. 应用会自动打开授权流程；在系统设置里打开「辅助功能」和「输入监控」开关。
 7. 开关打开后，应用会自动检测权限并在当前进程生效；然后点击「应用推荐设置」或「启动滚动增强」。
@@ -62,7 +62,7 @@ swift run
 
 ```bash
 scripts/build_app.sh
-open ".build/Mac Mouse Optimizer.app"
+open ".build/灵动光标.app"
 ```
 
 生成给 Releases 使用的 `.dmg` 和 `.zip`：
