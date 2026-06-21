@@ -8,18 +8,10 @@ let package = Package(
         .macOS(.v13)
     ],
     products: [
-        .library(name: "MacMouseOptimizerCore", targets: ["MacMouseOptimizerCore"]),
         .executable(name: "MacMouseOptimizer", targets: ["MacMouseOptimizer"])
     ],
     targets: [
-        .target(name: "MacMouseOptimizerCore"),
-        .executableTarget(
-            name: "MacMouseOptimizer",
-            dependencies: ["MacMouseOptimizerCore"]
-        ),
-        .testTarget(
-            name: "MacMouseOptimizerTests",
-            dependencies: ["MacMouseOptimizerCore"]
-        )
+        .executableTarget(name: "MacMouseOptimizer")
     ]
 )
+

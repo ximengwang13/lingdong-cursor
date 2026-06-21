@@ -201,6 +201,13 @@ private func drawIcon(in context: CGContext) {
     context.clear(CGRect(x: 0, y: 0, width: canvasSize, height: canvasSize))
 
     context.saveGState()
+    context.setShadow(offset: CGSize(width: 0, height: 34), blur: 48, color: color(0x02131C, alpha: 0.34))
+    context.addPath(basePath)
+    context.setFillColor(color(0x0B2534, alpha: 1))
+    context.fillPath()
+    context.restoreGState()
+
+    context.saveGState()
     context.addPath(basePath)
     context.clip()
     drawLinearGradient(
@@ -271,8 +278,8 @@ private func drawIcon(in context: CGContext) {
 
     context.saveGState()
     context.addPath(basePath)
-    context.setStrokeColor(color(0xF7FFFF, alpha: 0.36))
-    context.setLineWidth(8)
+    context.setStrokeColor(color(0xFFFFFF, alpha: 0.24))
+    context.setLineWidth(10)
     context.strokePath()
     context.restoreGState()
 

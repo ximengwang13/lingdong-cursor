@@ -4,7 +4,6 @@ import CoreGraphics
 import CoreImage
 import Darwin
 import Foundation
-import MacMouseOptimizerCore
 import ObjectiveC
 import QuartzCore
 import UniformTypeIdentifiers
@@ -14,7 +13,6 @@ private let defaultMouseSpeed = 2.50
 private let defaultScrollSpeed = 0.80
 private let cropWindowLevel = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
 private let cursorSkinWindowLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.cursorWindow)) + 1)
-private let cursorAssistWindowLevel = NSWindow.Level(rawValue: cursorSkinWindowLevel.rawValue + 2)
 private let cursorSkinRefreshInterval: TimeInterval = 1.0 / 1000.0
 private let cursorSkinRoleRefreshInterval: TimeInterval = cursorSkinRefreshInterval
 private let cursorSkinSuppressionDepth = 64
@@ -33,28 +31,14 @@ private enum ButtonEmphasis {
 private enum AppTheme {
     static let cardCornerRadius: CGFloat = 14
     static let compactCornerRadius: CGFloat = 10
-    static let rootInsets = NSEdgeInsets(top: 30, left: 30, bottom: 30, right: 30)
-    static let sectionInsets = NSEdgeInsets(top: 18, left: 18, bottom: 18, right: 18)
-    static let rowInsets = NSEdgeInsets(top: 12, left: 14, bottom: 12, right: 14)
-    static let labelColumnWidth: CGFloat = 112
-    static let valueColumnWidth: CGFloat = 68
-    static let rowMinimumHeight: CGFloat = 52
-    static let statusPillHeight: CGFloat = 30
-    static let mainWindowSize = NSSize(width: 740, height: 720)
-    static let optionsWindowSize = NSSize(width: 1040, height: 760)
-    static let skinRoleCardWidth: CGFloat = 176
-    static let skinRoleCardHeight: CGFloat = 178
-    static let skinRoleButtonWidth: CGFloat = 132
-
-    static let buttonFont = NSFont.systemFont(ofSize: 14, weight: .medium)
-    static let heroTitleFont = NSFont.systemFont(ofSize: 26, weight: .semibold)
-    static let heroSubtitleFont = NSFont.systemFont(ofSize: 14, weight: .regular)
-    static let sectionTitleFont = NSFont.systemFont(ofSize: 15, weight: .semibold)
-    static let sectionSubtitleFont = NSFont.systemFont(ofSize: 13, weight: .regular)
-    static let rowTitleFont = NSFont.systemFont(ofSize: 14, weight: .medium)
-    static let rowDetailFont = NSFont.systemFont(ofSize: 12.5, weight: .regular)
-    static let messageFont = NSFont.systemFont(ofSize: 12.5, weight: .regular)
-    static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .medium)
+    static let rootInsets = NSEdgeInsets(top: 28, left: 28, bottom: 28, right: 28)
+    static let sectionInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
+    static let rowInsets = NSEdgeInsets(top: 10, left: 12, bottom: 10, right: 12)
+    static let labelColumnWidth: CGFloat = 104
+    static let valueColumnWidth: CGFloat = 64
+    static let rowMinimumHeight: CGFloat = 46
+    static let mainWindowSize = NSSize(width: 720, height: 700)
+    static let optionsWindowSize = NSSize(width: 720, height: 760)
 
     static var cardBackgroundColor: NSColor {
         NSColor.controlBackgroundColor.withAlphaComponent(0.72)
@@ -100,12 +84,12 @@ private enum AppTheme {
     }
 
     static func configureWindow(_ window: NSWindow) {
-        window.backgroundColor = .windowBackgroundColor
+        window.backgroundColor = .clear
         window.hasShadow = true
         window.isMovableByWindowBackground = true
-        window.isOpaque = true
-        window.titlebarAppearsTransparent = false
-        window.titleVisibility = .visible
+        window.isOpaque = false
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
     }
 
     static func contentView(containing root: NSView) -> NSView {
@@ -121,49 +105,6 @@ private enum AppTheme {
             root.topAnchor.constraint(equalTo: visualEffectView.topAnchor),
             root.bottomAnchor.constraint(equalTo: visualEffectView.bottomAnchor)
         ])
-        return visualEffectView
-    }
-
-    static func scrollContentView(containing root: NSView) -> NSView {
-        let visualEffectView = NSVisualEffectView()
-        visualEffectView.blendingMode = .withinWindow
-        visualEffectView.material = .windowBackground
-        visualEffectView.state = .active
-
-        let scrollView = NSScrollView()
-        scrollView.translatesAutoresizingMaskIntoConstraints = false
-        scrollView.autohidesScrollers = true
-        scrollView.borderType = .noBorder
-        scrollView.drawsBackground = false
-        scrollView.hasHorizontalScroller = false
-        scrollView.hasVerticalScroller = true
-        scrollView.scrollerStyle = .overlay
-
-        let documentView = NSView()
-        documentView.translatesAutoresizingMaskIntoConstraints = false
-        scrollView.documentView = documentView
-
-        visualEffectView.addSubview(scrollView)
-        documentView.addSubview(root)
-        root.translatesAutoresizingMaskIntoConstraints = false
-
-        NSLayoutConstraint.activate([
-            scrollView.leadingAnchor.constraint(equalTo: visualEffectView.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: visualEffectView.trailingAnchor),
-            scrollView.topAnchor.constraint(equalTo: visualEffectView.topAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: visualEffectView.bottomAnchor),
-
-            documentView.leadingAnchor.constraint(equalTo: scrollView.contentView.leadingAnchor),
-            documentView.trailingAnchor.constraint(equalTo: scrollView.contentView.trailingAnchor),
-            documentView.topAnchor.constraint(equalTo: scrollView.contentView.topAnchor),
-            documentView.widthAnchor.constraint(equalTo: scrollView.contentView.widthAnchor),
-
-            root.leadingAnchor.constraint(equalTo: documentView.leadingAnchor),
-            root.trailingAnchor.constraint(equalTo: documentView.trailingAnchor),
-            root.topAnchor.constraint(equalTo: documentView.topAnchor),
-            root.bottomAnchor.constraint(equalTo: documentView.bottomAnchor)
-        ])
-
         return visualEffectView
     }
 
@@ -185,7 +126,6 @@ private enum AppTheme {
 
     static func styleControlRow(_ row: NSStackView) {
         row.alignment = .centerY
-        row.distribution = .fill
         row.spacing = 12
         row.edgeInsets = rowInsets
         row.heightAnchor.constraint(greaterThanOrEqualToConstant: rowMinimumHeight).isActive = true
@@ -198,62 +138,31 @@ private enum AppTheme {
     }
 
     static func stylePill(_ label: NSTextField, foregroundColor: NSColor, backgroundColor: NSColor) {
-        if !(label.cell is VerticallyCenteredTextFieldCell) {
-            let stringValue = label.stringValue
-            let cell = VerticallyCenteredTextFieldCell(textCell: stringValue)
-            cell.isEditable = false
-            cell.isSelectable = false
-            cell.isBordered = false
-            cell.drawsBackground = false
-            label.cell = cell
-            label.stringValue = stringValue
-        }
-
         label.alignment = .center
-        label.font = .systemFont(ofSize: 12.5, weight: .semibold)
+        label.font = .systemFont(ofSize: 12, weight: .semibold)
         label.textColor = foregroundColor
-        label.maximumNumberOfLines = 1
-        label.lineBreakMode = .byTruncatingTail
-        label.cell?.alignment = .center
-        label.cell?.lineBreakMode = .byTruncatingTail
-        label.cell?.usesSingleLineMode = true
-        if let cell = label.cell as? NSTextFieldCell {
-            cell.baseWritingDirection = .leftToRight
-        }
         label.wantsLayer = true
         label.layer?.backgroundColor = backgroundColor.cgColor
         label.layer?.borderColor = foregroundColor.withAlphaComponent(0.22).cgColor
         label.layer?.borderWidth = 1
         label.layer?.cornerCurve = .continuous
-        label.layer?.cornerRadius = statusPillHeight / 2
+        label.layer?.cornerRadius = 9
         label.layer?.masksToBounds = true
     }
 }
 
-private final class VerticallyCenteredTextFieldCell: NSTextFieldCell {
-    override func drawingRect(forBounds rect: NSRect) -> NSRect {
-        var drawingRect = super.drawingRect(forBounds: rect)
-        let textHeight = ceil(attributedStringValue.size().height)
-        guard textHeight > 0 else {
-            return drawingRect
-        }
-
-        drawingRect.origin.y = rect.origin.y + floor((rect.height - textHeight) / 2)
-        drawingRect.size.height = textHeight
-        return drawingRect
-    }
-
-    override func drawInterior(withFrame cellFrame: NSRect, in controlView: NSView) {
-        super.drawInterior(withFrame: drawingRect(forBounds: cellFrame), in: controlView)
-    }
-}
-
-private func forceLeftAlignedText(_ label: NSTextField) {
-    label.alignment = .left
-    label.cell?.alignment = .left
-    if let cell = label.cell as? NSTextFieldCell {
-        cell.baseWritingDirection = .leftToRight
-    }
+private func readableButtonTitle(
+    _ title: String,
+    font: NSFont,
+    foregroundColor: NSColor = AppTheme.buttonTitleColor
+) -> NSAttributedString {
+    NSAttributedString(
+        string: title,
+        attributes: [
+            .font: font,
+            .foregroundColor: foregroundColor
+        ]
+    )
 }
 
 private func configureButton(
@@ -262,30 +171,25 @@ private func configureButton(
     symbolName: String? = nil,
     emphasis: ButtonEmphasis = .secondary
 ) {
-    let font = AppTheme.buttonFont
+    let font = NSFont.systemFont(ofSize: 13, weight: .medium)
+    let tintColor = AppTheme.tintColor(for: emphasis)
     button.title = title
     button.bezelStyle = .rounded
     button.controlSize = .regular
     button.font = font
-    button.keyEquivalent = ""
-    button.contentTintColor = emphasis == .danger ? AppTheme.tintColor(for: emphasis) : nil
-    button.bezelColor = nil
+    button.attributedTitle = readableButtonTitle(title, font: font, foregroundColor: tintColor)
+    button.contentTintColor = tintColor
+    button.bezelColor = emphasis == .secondary ? nil : tintColor.withAlphaComponent(0.14)
     button.image = symbolName.flatMap {
         NSImage(systemSymbolName: $0, accessibilityDescription: title)
     }
     button.imagePosition = symbolName == nil ? .noImage : .imageLeading
     button.imageScaling = .scaleProportionallyDown
-    button.alignment = .center
-    button.imageHugsTitle = true
-    button.cell?.alignment = .center
-    button.cell?.controlSize = .regular
-    button.cell?.usesSingleLineMode = true
-    button.cell?.lineBreakMode = .byTruncatingTail
     button.setContentCompressionResistancePriority(.required, for: .horizontal)
     button.setContentHuggingPriority(.defaultHigh, for: .horizontal)
 
     let textWidth = ceil((title as NSString).size(withAttributes: [.font: font]).width)
-    let minimumWidth = max(84, textWidth + (symbolName == nil ? 36 : 62))
+    let minimumWidth = max(72, textWidth + (symbolName == nil ? 30 : 54))
     for constraint in button.constraints where constraint.identifier == buttonMinimumWidthConstraintIdentifier {
         button.removeConstraint(constraint)
     }
@@ -308,17 +212,6 @@ private func addFullWidthArrangedSubview(
     let widthConstraint = view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -horizontalInsets)
     widthConstraint.priority = .init(999)
     widthConstraint.isActive = true
-}
-
-private func fixedIconSlot(_ icon: NSView) -> NSView {
-    let slot = NSStackView()
-    slot.orientation = .horizontal
-    slot.alignment = .top
-    slot.distribution = .fill
-    slot.translatesAutoresizingMaskIntoConstraints = false
-    slot.widthAnchor.constraint(equalToConstant: 28).isActive = true
-    slot.addArrangedSubview(icon)
-    return slot
 }
 
 private struct TransparentImageBuffer {
@@ -498,11 +391,9 @@ private enum PrivateSystemCursorSuppression {
 private enum BackgroundCursorSetter {
     private static let selector = NSSelectorFromString("javaSetAllowsCursorSetInBackground:")
     private static var didAttemptRuntimeLoad = false
-    private static var didMakeSystemCursors = false
 
     static func cursor(selectorName: String) -> NSCursor? {
         loadRuntimeIfNeeded()
-        makeSystemCursorsIfNeeded()
         let selector = NSSelectorFromString(selectorName)
         guard let method = class_getClassMethod(NSCursor.self, selector) else {
             return nil
@@ -536,22 +427,22 @@ private enum BackgroundCursorSetter {
         _ = Bundle(path: "/System/Library/Frameworks/JavaRuntimeSupport.framework")?.load()
         _ = dlopen("/System/Library/Frameworks/JavaRuntimeSupport.framework/JavaRuntimeSupport", RTLD_NOW | RTLD_GLOBAL)
     }
+}
 
-    private static func makeSystemCursorsIfNeeded() {
-        guard !didMakeSystemCursors else {
-            return
+private enum CursorSkinRole: String, CaseIterable {
+    case normal
+    case loading
+    case busy
+
+    var title: String {
+        switch self {
+        case .normal:
+            return "正常"
+        case .loading:
+            return "加载"
+        case .busy:
+            return "忙碌"
         }
-
-        didMakeSystemCursors = true
-        let selector = NSSelectorFromString("_makeCursors")
-        guard let method = class_getClassMethod(NSCursor.self, selector) else {
-            return
-        }
-
-        typealias Maker = @convention(c) (AnyClass, Selector) -> Void
-        let implementation = method_getImplementation(method)
-        let maker = unsafeBitCast(implementation, to: Maker.self)
-        maker(NSCursor.self, selector)
     }
 }
 
@@ -738,6 +629,16 @@ private let eventTapCallback: CGEventTapCallBack = { proxy, type, event, refcon 
     return optimizer.handle(proxy: proxy, type: type, event: event)
 }
 
+private let cursorSkinEventTapCallback: CGEventTapCallBack = { _, type, event, refcon in
+    guard let refcon else {
+        return Unmanaged.passUnretained(event)
+    }
+
+    let overlay = Unmanaged<CursorSkinOverlay>.fromOpaque(refcon).takeUnretainedValue()
+    overlay.handleGlobalMouseEvent(type: type, event: event)
+    return Unmanaged.passUnretained(event)
+}
+
 final class MouseEventOptimizer {
     var mouseGain: Double = 1.0
     var scrollGain: Double = 1.25
@@ -874,8 +775,6 @@ final class MouseEventOptimizer {
 
 final class CursorTrailView: NSView {
     var screenFrame: NSRect = .zero
-    var initialOpacity: CGFloat = CGFloat(AppSettingsArchive.defaultTrailInitialOpacity)
-    var fadeRate: CGFloat = CGFloat(AppSettingsArchive.defaultTrailFadeRate)
 
     private struct TrailCursorStyle {
         let image: CGImage
@@ -952,10 +851,9 @@ final class CursorTrailView: NSView {
             y: point.y - screenFrame.origin.y
         )
         let normalizedSpeed = min(max(speed / 1200.0, 0.0), 1.0)
-        let startOpacity = Float(clampedInitialOpacity() * (0.636 + normalizedSpeed * 0.364))
+        let startOpacity = Float(0.28 + normalizedSpeed * 0.16)
         let startScale = CGFloat(1.00 + normalizedSpeed * 0.06)
         let endScale = CGFloat(0.92)
-        let resolvedAnimationDuration = animationDuration / max(fadeRate, 0.10)
         let paddedSize = CGSize(
             width: style.size.width + blurPadding * 2,
             height: style.size.height + blurPadding * 2
@@ -1003,7 +901,7 @@ final class CursorTrailView: NSView {
 
         let group = CAAnimationGroup()
         group.animations = [fade, scale]
-        group.duration = resolvedAnimationDuration
+        group.duration = animationDuration
         group.timingFunction = CAMediaTimingFunction(name: .easeOut)
         group.isRemovedOnCompletion = false
         group.fillMode = .forwards
@@ -1013,7 +911,7 @@ final class CursorTrailView: NSView {
             let sharpFade = CAKeyframeAnimation(keyPath: "opacity")
             sharpFade.values = [1.0, 0.48, 0.0]
             sharpFade.keyTimes = [0.0, 0.36, 1.0]
-            sharpFade.duration = resolvedAnimationDuration
+            sharpFade.duration = animationDuration
             sharpFade.timingFunctions = [
                 CAMediaTimingFunction(name: .easeOut),
                 CAMediaTimingFunction(name: .easeIn)
@@ -1025,7 +923,7 @@ final class CursorTrailView: NSView {
             let blurFade = CAKeyframeAnimation(keyPath: "opacity")
             blurFade.values = [0.16, 0.92, 0.0]
             blurFade.keyTimes = [0.0, 0.58, 1.0]
-            blurFade.duration = resolvedAnimationDuration
+            blurFade.duration = animationDuration
             blurFade.timingFunctions = [
                 CAMediaTimingFunction(name: .easeOut),
                 CAMediaTimingFunction(name: .easeIn)
@@ -1065,10 +963,6 @@ final class CursorTrailView: NSView {
                 size: CGSize(width: 1, height: 1),
                 hotSpot: .zero
             )
-    }
-
-    private func clampedInitialOpacity() -> CGFloat {
-        min(max(initialOpacity, 0.02), 1.0)
     }
 
     private static func trailStyle(
@@ -1165,11 +1059,6 @@ final class CursorTrailOverlay {
         timer != nil
     }
 
-    func setOpacitySettings(initialOpacity: Double, fadeRate: Double) {
-        trailView.initialOpacity = CGFloat(initialOpacity)
-        trailView.fadeRate = CGFloat(fadeRate)
-    }
-
     func setCustomCursorImage(_ image: NSImage?, displaySize: CGFloat) {
         trailView.setCustomCursorImage(image, displaySize: displaySize)
     }
@@ -1260,584 +1149,6 @@ final class CursorTrailOverlay {
         let dx = point.x - lastPoint.x
         let dy = point.y - lastPoint.y
         return sqrt(dx * dx + dy * dy) >= 8.0
-    }
-
-    private func speed(from point: CGPoint, now: TimeInterval) -> CGFloat {
-        guard let lastPoint, let lastSampleTime else {
-            return 0
-        }
-
-        let dx = point.x - lastPoint.x
-        let dy = point.y - lastPoint.y
-        let distance = sqrt(dx * dx + dy * dy)
-        let elapsed = max(now - lastSampleTime, 0.001)
-        return distance / CGFloat(elapsed)
-    }
-}
-
-final class CursorAssistView: NSView {
-    var screenFrame: NSRect = .zero
-
-    private let pointLayer = CAShapeLayer()
-    private let pointSize: CGFloat = 7
-    private var hasPreparedLayer = false
-    private var lastPoint: CGPoint?
-
-    override var isOpaque: Bool {
-        false
-    }
-
-    func prepareForDisplay() {
-        wantsLayer = true
-        layer?.backgroundColor = NSColor.clear.cgColor
-        layer?.masksToBounds = false
-
-        guard !hasPreparedLayer else {
-            return
-        }
-
-        pointLayer.fillColor = NSColor.systemOrange.withAlphaComponent(0.95).cgColor
-        pointLayer.strokeColor = NSColor.white.withAlphaComponent(0.9).cgColor
-        pointLayer.lineWidth = 1.2
-        pointLayer.actions = [
-            "bounds": NSNull(),
-            "frame": NSNull(),
-            "opacity": NSNull(),
-            "path": NSNull(),
-            "position": NSNull()
-        ]
-        pointLayer.path = CGPath(
-            ellipseIn: CGRect(origin: .zero, size: CGSize(width: pointSize, height: pointSize)),
-            transform: nil
-        )
-
-        layer?.addSublayer(pointLayer)
-        hasPreparedLayer = true
-    }
-
-    func updatePosition(_ screenPoint: CGPoint) {
-        prepareForDisplay()
-        guard lastPoint != screenPoint else {
-            return
-        }
-
-        let scale = backingScale(for: screenPoint)
-        let localPoint = CGPoint(
-            x: screenPoint.x - screenFrame.origin.x,
-            y: screenPoint.y - screenFrame.origin.y
-        )
-        let pointFrame = CGRect(
-            x: snapToPixel(localPoint.x - pointSize / 2, scale: scale),
-            y: snapToPixel(localPoint.y - pointSize / 2, scale: scale),
-            width: pointSize,
-            height: pointSize
-        )
-
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        pointLayer.contentsScale = scale
-        pointLayer.opacity = 1
-        pointLayer.frame = pointFrame
-        CATransaction.commit()
-
-        lastPoint = screenPoint
-    }
-
-    func clear() {
-        lastPoint = nil
-        pointLayer.opacity = 0
-    }
-
-    private func backingScale(for point: CGPoint) -> CGFloat {
-        let screenScale = NSScreen.screens.first { $0.frame.contains(point) }?.backingScaleFactor
-        return max(screenScale ?? window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1, 1)
-    }
-
-    private func snapToPixel(_ value: CGFloat, scale: CGFloat) -> CGFloat {
-        (value * scale).rounded(.toNearestOrAwayFromZero) / scale
-    }
-}
-
-final class CursorAssistOverlay {
-    private let assistView = CursorAssistView()
-    private var window: NSWindow?
-    private var timer: Timer?
-    private var screenObserver: NSObjectProtocol?
-
-    var isEnabled: Bool {
-        timer != nil
-    }
-
-    func start() {
-        guard !isEnabled else {
-            return
-        }
-
-        rebuildWindow()
-        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
-            self?.tick()
-        }
-        timer.tolerance = 1.0 / 120.0
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
-        screenObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.rebuildWindow()
-        }
-    }
-
-    func stop() {
-        timer?.invalidate()
-        timer = nil
-        if let screenObserver {
-            NotificationCenter.default.removeObserver(screenObserver)
-        }
-        screenObserver = nil
-        assistView.clear()
-        window?.orderOut(nil)
-        window = nil
-    }
-
-    private func rebuildWindow() {
-        guard let firstScreen = NSScreen.screens.first else {
-            return
-        }
-
-        let frame = NSScreen.screens.dropFirst().reduce(firstScreen.frame) { partialFrame, screen in
-            partialFrame.union(screen.frame)
-        }
-
-        window?.orderOut(nil)
-        assistView.screenFrame = frame
-        assistView.frame = NSRect(origin: .zero, size: frame.size)
-        assistView.prepareForDisplay()
-
-        let overlayWindow = NSWindow(
-            contentRect: frame,
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        overlayWindow.backgroundColor = .clear
-        overlayWindow.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
-        overlayWindow.contentView = assistView
-        overlayWindow.hasShadow = false
-        overlayWindow.ignoresMouseEvents = true
-        overlayWindow.isOpaque = false
-        overlayWindow.level = cursorAssistWindowLevel
-        overlayWindow.orderFrontRegardless()
-
-        window = overlayWindow
-        tick()
-    }
-
-    private func tick() {
-        assistView.updatePosition(NSEvent.mouseLocation)
-    }
-}
-
-final class CursorSmokeView: NSView {
-    var screenFrame: NSRect = .zero
-    var initialOpacity: CGFloat = CGFloat(AppSettingsArchive.defaultSmokeInitialOpacity)
-    var fadeRate: CGFloat = CGFloat(AppSettingsArchive.defaultSmokeFadeRate)
-
-    private let maxLayers = 30
-    private let animationDuration: CFTimeInterval = 0.72
-    private var smokeLayers: [CALayer] = []
-    private var nextLayerIndex = 0
-    private var smokeImage: CGImage?
-    private var cursorDisplaySize: CGFloat = 42
-    private var emitterPoint = CursorSmokeEmitterPoint(x: 0.5, y: 0.5)
-
-    override var isOpaque: Bool {
-        false
-    }
-
-    func setSmokeImage(_ image: NSImage?) {
-        guard let image else {
-            smokeImage = nil
-            clear()
-            return
-        }
-
-        var proposedRect = NSRect(origin: .zero, size: image.size)
-        smokeImage = image.cgImage(forProposedRect: &proposedRect, context: nil, hints: nil)
-    }
-
-    func setCursorDisplaySize(_ displaySize: CGFloat) {
-        cursorDisplaySize = max(1, displaySize.rounded(.toNearestOrAwayFromZero))
-    }
-
-    func setEmitterPoint(_ point: CursorSmokeEmitterPoint) {
-        emitterPoint = CursorSmokeEmitterPoint(
-            x: min(max(point.x, 0), 1),
-            y: min(max(point.y, 0), 1)
-        )
-    }
-
-    func prepareForDisplay() {
-        wantsLayer = true
-        layer?.backgroundColor = NSColor.clear.cgColor
-        layer?.masksToBounds = false
-
-        guard smokeLayers.isEmpty else {
-            return
-        }
-
-        smokeLayers = (0..<maxLayers).map { _ in
-            let smokeLayer = CALayer()
-            smokeLayer.opacity = 0
-            smokeLayer.contentsGravity = .resizeAspect
-            smokeLayer.isOpaque = false
-            smokeLayer.masksToBounds = false
-            smokeLayer.shouldRasterize = true
-            smokeLayer.rasterizationScale = NSScreen.main?.backingScaleFactor ?? 2
-            smokeLayer.actions = [
-                "bounds": NSNull(),
-                "contents": NSNull(),
-                "opacity": NSNull(),
-                "position": NSNull(),
-                "transform": NSNull()
-            ]
-            layer?.addSublayer(smokeLayer)
-            return smokeLayer
-        }
-    }
-
-    func emitSmoke(at screenPoint: CGPoint, movement: CGVector, speed: CGFloat) {
-        prepareForDisplay()
-        guard let smokeImage, !smokeLayers.isEmpty else {
-            return
-        }
-
-        let normalizedSpeed = min(max(speed / 1100.0, 0), 1)
-        let particleSize = smokeParticleSize(for: smokeImage, speed: normalizedSpeed)
-        let emitterOffset = CGPoint(
-            x: CGFloat(emitterPoint.x) * cursorDisplaySize,
-            y: -CGFloat(emitterPoint.y) * cursorDisplaySize
-        )
-        let startPoint = CGPoint(
-            x: screenPoint.x - screenFrame.origin.x + emitterOffset.x,
-            y: screenPoint.y - screenFrame.origin.y + emitterOffset.y
-        )
-        let movementLength = max(sqrt(movement.dx * movement.dx + movement.dy * movement.dy), 0.001)
-        let driftDistance = CGFloat(18 + normalizedSpeed * 30)
-        let direction = CGVector(
-            dx: movement.dx / movementLength,
-            dy: movement.dy / movementLength
-        )
-        let endPoint = CGPoint(
-            x: startPoint.x - direction.dx * driftDistance + CGFloat.random(in: -7...7),
-            y: startPoint.y - direction.dy * driftDistance + CGFloat.random(in: -4...10)
-        )
-        let startScale = CGFloat(0.46 + normalizedSpeed * 0.14)
-        let endScale = CGFloat(1.34 + normalizedSpeed * 0.34)
-        let startOpacity = Float(clampedInitialOpacity() * (0.607 + normalizedSpeed * 0.393))
-        let resolvedAnimationDuration = animationDuration / max(fadeRate, 0.10)
-
-        let smokeLayer = smokeLayers[nextLayerIndex]
-        nextLayerIndex = (nextLayerIndex + 1) % smokeLayers.count
-        smokeLayer.removeAllAnimations()
-
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        smokeLayer.contents = smokeImage
-        smokeLayer.bounds = CGRect(origin: .zero, size: particleSize)
-        smokeLayer.position = startPoint
-        smokeLayer.opacity = 0
-        smokeLayer.transform = CATransform3DMakeScale(endScale, endScale, 1)
-        CATransaction.commit()
-
-        let fade = CABasicAnimation(keyPath: "opacity")
-        fade.fromValue = startOpacity
-        fade.toValue = 0
-
-        let move = CABasicAnimation(keyPath: "position")
-        move.fromValue = startPoint
-        move.toValue = endPoint
-
-        let scale = CABasicAnimation(keyPath: "transform.scale")
-        scale.fromValue = startScale
-        scale.toValue = endScale
-
-        let rotation = CABasicAnimation(keyPath: "transform.rotation.z")
-        rotation.fromValue = CGFloat.random(in: -0.20...0.20)
-        rotation.toValue = CGFloat.random(in: -0.42...0.42)
-
-        let group = CAAnimationGroup()
-        group.animations = [fade, move, scale, rotation]
-        group.duration = resolvedAnimationDuration
-        group.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        group.isRemovedOnCompletion = false
-        group.fillMode = .forwards
-        smokeLayer.add(group, forKey: "smokeFade")
-    }
-
-    func clear() {
-        smokeLayers.forEach { smokeLayer in
-            smokeLayer.removeAllAnimations()
-            smokeLayer.opacity = 0
-            smokeLayer.contents = nil
-        }
-        nextLayerIndex = 0
-    }
-
-    private func smokeParticleSize(for image: CGImage, speed: CGFloat) -> CGSize {
-        let maxSide = max(CGFloat(image.width), CGFloat(image.height), 1)
-        let widthRatio = CGFloat(image.width) / maxSide
-        let heightRatio = CGFloat(image.height) / maxSide
-        let side = min(max(cursorDisplaySize * (0.78 + speed * 0.20), 18), 88)
-        return CGSize(width: side * widthRatio, height: side * heightRatio)
-    }
-
-    private func clampedInitialOpacity() -> CGFloat {
-        min(max(initialOpacity, 0.02), 1.0)
-    }
-}
-
-final class CursorSmokeOverlay {
-    private let smokeView = CursorSmokeView()
-    private let idleEmissionInterval: TimeInterval = 0.14
-    private var window: NSWindow?
-    private var timer: Timer?
-    private var lastPoint: CGPoint?
-    private var lastSampleTime: TimeInterval?
-    private var lastIdleEmissionTime: TimeInterval?
-    private var screenObserver: NSObjectProtocol?
-    private var customSmokeImage: NSImage?
-    private var customEmitterPoint: CursorSmokeEmitterPoint?
-    private var presetSmokeImage: NSImage?
-    private var presetEmitterPoint: CursorSmokeEmitterPoint?
-    var emitsWhenIdle = false
-
-    var cursorDisplaySize: CGFloat = 42 {
-        didSet {
-            smokeView.setCursorDisplaySize(cursorDisplaySize)
-        }
-    }
-
-    var isEnabled: Bool {
-        timer != nil
-    }
-
-    var hasConfiguration: Bool {
-        activeSmokeImage != nil && activeEmitterPoint != nil
-    }
-
-    var hasCustomConfiguration: Bool {
-        customSmokeImage != nil && customEmitterPoint != nil
-    }
-
-    var originalSmokeImage: NSImage? {
-        customSmokeImage
-    }
-
-    var originalEmitterPoint: CursorSmokeEmitterPoint? {
-        customEmitterPoint
-    }
-
-    var currentSmokeImage: NSImage? {
-        activeSmokeImage
-    }
-
-    var currentEmitterPoint: CursorSmokeEmitterPoint? {
-        activeEmitterPoint
-    }
-
-    func setOpacitySettings(initialOpacity: Double, fadeRate: Double) {
-        smokeView.initialOpacity = CGFloat(initialOpacity)
-        smokeView.fadeRate = CGFloat(fadeRate)
-    }
-
-    func setSmokeImage(_ image: NSImage?) {
-        customSmokeImage = image
-        presetSmokeImage = nil
-        applyActiveConfigurationToView()
-    }
-
-    func setEmitterPoint(_ point: CursorSmokeEmitterPoint?) {
-        customEmitterPoint = Self.clampedEmitterPoint(point)
-        presetEmitterPoint = nil
-        applyActiveConfigurationToView()
-    }
-
-    func replaceConfiguration(image: NSImage?, emitterPoint: CursorSmokeEmitterPoint?) {
-        customSmokeImage = image
-        customEmitterPoint = Self.clampedEmitterPoint(emitterPoint)
-        presetSmokeImage = nil
-        presetEmitterPoint = nil
-        applyActiveConfigurationToView()
-    }
-
-    func replacePresetConfiguration(image: NSImage, emitterPoint: CursorSmokeEmitterPoint) {
-        presetSmokeImage = image
-        presetEmitterPoint = Self.clampedEmitterPoint(emitterPoint)
-        applyActiveConfigurationToView()
-    }
-
-    func clearPresetConfiguration() {
-        guard presetSmokeImage != nil || presetEmitterPoint != nil else {
-            return
-        }
-
-        presetSmokeImage = nil
-        presetEmitterPoint = nil
-        applyActiveConfigurationToView()
-    }
-
-    func start() throws {
-        guard hasConfiguration else {
-            throw RuntimeError("请先上传尾焰图片并选择发出位置。")
-        }
-
-        guard !isEnabled else {
-            return
-        }
-
-        rebuildWindow()
-        let timer = Timer(timeInterval: 1.0 / 52.0, repeats: true) { [weak self] _ in
-            self?.tick()
-        }
-        timer.tolerance = 1.0 / 120.0
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
-        screenObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.rebuildWindow()
-        }
-    }
-
-    func stop() {
-        timer?.invalidate()
-        timer = nil
-        if let screenObserver {
-            NotificationCenter.default.removeObserver(screenObserver)
-        }
-        screenObserver = nil
-        lastPoint = nil
-        lastSampleTime = nil
-        lastIdleEmissionTime = nil
-        smokeView.clear()
-        window?.orderOut(nil)
-        window = nil
-    }
-
-    private func rebuildWindow() {
-        guard let firstScreen = NSScreen.screens.first else {
-            return
-        }
-
-        let frame = NSScreen.screens.dropFirst().reduce(firstScreen.frame) { partialFrame, screen in
-            partialFrame.union(screen.frame)
-        }
-
-        window?.orderOut(nil)
-        smokeView.screenFrame = frame
-        smokeView.frame = NSRect(origin: .zero, size: frame.size)
-        smokeView.prepareForDisplay()
-        smokeView.setCursorDisplaySize(cursorDisplaySize)
-        smokeView.setSmokeImage(activeSmokeImage)
-        if let emitterPoint = activeEmitterPoint {
-            smokeView.setEmitterPoint(emitterPoint)
-        }
-
-        let overlayWindow = NSWindow(
-            contentRect: frame,
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        overlayWindow.backgroundColor = .clear
-        overlayWindow.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
-        overlayWindow.contentView = smokeView
-        overlayWindow.hasShadow = false
-        overlayWindow.ignoresMouseEvents = true
-        overlayWindow.isOpaque = false
-        overlayWindow.level = .floating
-        overlayWindow.orderFrontRegardless()
-
-        window = overlayWindow
-    }
-
-    private func tick() {
-        let now = ProcessInfo.processInfo.systemUptime
-        let point = NSEvent.mouseLocation
-        let movement = movementVector(to: point)
-        let movedEnough = shouldAddPoint(point)
-
-        if movedEnough {
-            smokeView.emitSmoke(at: point, movement: movement, speed: speed(from: point, now: now))
-            lastPoint = point
-            lastSampleTime = now
-            lastIdleEmissionTime = now
-        } else if shouldEmitIdleSmoke(now: now) {
-            smokeView.emitSmoke(at: point, movement: CGVector(dx: 0, dy: 0), speed: 0)
-            if lastPoint == nil {
-                lastPoint = point
-                lastSampleTime = now
-            }
-            lastIdleEmissionTime = now
-        }
-    }
-
-    private var activeSmokeImage: NSImage? {
-        presetSmokeImage ?? customSmokeImage
-    }
-
-    private var activeEmitterPoint: CursorSmokeEmitterPoint? {
-        presetEmitterPoint ?? customEmitterPoint
-    }
-
-    private func applyActiveConfigurationToView() {
-        smokeView.setSmokeImage(activeSmokeImage)
-        if let emitterPoint = activeEmitterPoint {
-            smokeView.setEmitterPoint(emitterPoint)
-        }
-    }
-
-    private static func clampedEmitterPoint(_ point: CursorSmokeEmitterPoint?) -> CursorSmokeEmitterPoint? {
-        point.map {
-            CursorSmokeEmitterPoint(
-                x: min(max($0.x, 0), 1),
-                y: min(max($0.y, 0), 1)
-            )
-        }
-    }
-
-    private func shouldEmitIdleSmoke(now: TimeInterval) -> Bool {
-        guard emitsWhenIdle else {
-            return false
-        }
-
-        guard let lastIdleEmissionTime else {
-            return true
-        }
-
-        return now - lastIdleEmissionTime >= idleEmissionInterval
-    }
-
-    private func shouldAddPoint(_ point: CGPoint) -> Bool {
-        guard let lastPoint else {
-            return true
-        }
-
-        let dx = point.x - lastPoint.x
-        let dy = point.y - lastPoint.y
-        return sqrt(dx * dx + dy * dy) >= 5.0
-    }
-
-    private func movementVector(to point: CGPoint) -> CGVector {
-        guard let lastPoint else {
-            return CGVector(dx: 0, dy: 0)
-        }
-
-        return CGVector(dx: point.x - lastPoint.x, dy: point.y - lastPoint.y)
     }
 
     private func speed(from point: CGPoint, now: TimeInterval) -> CGFloat {
@@ -1965,479 +1276,68 @@ final class CursorSkinView: NSView {
     }
 }
 
-private final class PrivateCoreGraphicsCursorRegistrar {
-    private typealias CGSConnectionID = Int32
-    private typealias MainConnectionGetter = @convention(c) () -> CGSConnectionID
-    private typealias RegisterCursorWithImages = @convention(c) (
-        CGSConnectionID,
-        UnsafePointer<CChar>,
-        Bool,
-        Bool,
-        CGSize,
-        CGPoint,
-        UInt,
-        CGFloat,
-        CFArray,
-        UnsafeMutablePointer<Int32>
-    ) -> CGError
-    private typealias CopyRegisteredCursorImages = @convention(c) (
-        CGSConnectionID,
-        UnsafePointer<CChar>,
-        UnsafeMutablePointer<CGSize>,
-        UnsafeMutablePointer<CGPoint>,
-        UnsafeMutablePointer<UInt>,
-        UnsafeMutablePointer<CGFloat>,
-        UnsafeMutablePointer<CFArray?>
-    ) -> CGError
-    private typealias CoreCursorCopyImages = @convention(c) (
-        CGSConnectionID,
-        Int32,
-        UnsafeMutablePointer<CFArray?>,
-        UnsafeMutablePointer<CGSize>,
-        UnsafeMutablePointer<CGPoint>,
-        UnsafeMutablePointer<UInt>,
-        UnsafeMutablePointer<CGFloat>
-    ) -> CGError
-
-    private struct CursorSnapshot {
-        let cursorName: String
-        let cursorSize: CGSize
-        let hotSpot: CGPoint
-        let frameCount: UInt
-        let frameDuration: CGFloat
-        let images: [CGImage]
-    }
-
-    private let mainConnectionGetter: MainConnectionGetter
-    private let registerCursorWithImages: RegisterCursorWithImages
-    private let copyRegisteredCursorImages: CopyRegisteredCursorImages
-    private let coreCursorCopyImages: CoreCursorCopyImages?
-    private var backups: [String: CursorSnapshot] = [:]
-    private var appliedCursorNames: Set<String> = []
-
-    init() throws {
-        guard let mainConnectionGetter = Self.symbol("CGSMainConnectionID", as: MainConnectionGetter.self),
-              let registerCursorWithImages = Self.symbol("CGSRegisterCursorWithImages", as: RegisterCursorWithImages.self),
-              let copyRegisteredCursorImages = Self.symbol("CGSCopyRegisteredCursorImages", as: CopyRegisteredCursorImages.self) else {
-            throw RuntimeError("当前系统不支持私有光标替换：缺少必要的 CoreGraphics 私有 API。")
-        }
-
-        self.mainConnectionGetter = mainConnectionGetter
-        self.registerCursorWithImages = registerCursorWithImages
-        self.copyRegisteredCursorImages = copyRegisteredCursorImages
-        coreCursorCopyImages = Self.symbol("CoreCursorCopyImages", as: CoreCursorCopyImages.self)
-    }
-
-    func apply(imagesByRole: [CursorSkinRole: NSImage], displaySize: CGFloat) throws {
-        let requests = try imagesByRole.map { role, image in
-            try makeSnapshot(
-                cursorName: PrivateCursorRoleMapping.registrationDefinition(for: role).cursorName,
-                image: image,
-                displaySize: displaySize
-            )
-        }
-
-        guard !requests.isEmpty else {
-            throw RuntimeError("请先上传并剪裁一张正常鼠标皮肤图片。")
-        }
-
-        let connection = mainConnectionGetter()
-        let requestedCursorNames = Set(requests.map(\.cursorName))
-        let previouslyAppliedCursorNames = appliedCursorNames
-        let removedCursorNames = previouslyAppliedCursorNames.subtracting(requestedCursorNames)
-        var nextBackups = backups
-        for request in requests where nextBackups[request.cursorName] == nil {
-            nextBackups[request.cursorName] = try copyRegisteredCursor(named: request.cursorName, connection: connection)
-        }
-
-        do {
-            for request in requests {
-                try register(request, connection: connection)
-            }
-            restore(backups: nextBackups, cursorNames: removedCursorNames, connection: connection)
-            backups = nextBackups
-            appliedCursorNames = requestedCursorNames
-        } catch {
-            restore(
-                backups: nextBackups,
-                cursorNames: requestedCursorNames.union(previouslyAppliedCursorNames),
-                connection: connection
-            )
-            throw error
-        }
-    }
-
-    func restore() {
-        let connection = mainConnectionGetter()
-        restore(backups: backups, cursorNames: Set(backups.keys), connection: connection)
-        backups.removeAll()
-        appliedCursorNames.removeAll()
-    }
-
-    func restoreAllKnownSystemCursors() {
-        let connection = mainConnectionGetter()
-        var snapshots = backups
-
-        for role in CursorSkinRole.allCases {
-            let cursorName = PrivateCursorRoleMapping.registrationDefinition(for: role).cursorName
-            let aliases = Self.restoreAliases(for: role)
-            let plan = CursorRestoreSnapshotPlan.plan(
-                primaryName: cursorName,
-                aliases: aliases,
-                existingBackupNames: Set(snapshots.keys)
-            )
-
-            if let primaryBackup = snapshots[cursorName] {
-                for alias in plan.aliasesToRestoreFromPrimaryBackup {
-                    snapshots[alias] = Self.renamedSnapshot(primaryBackup, cursorName: alias)
-                }
-            }
-
-            guard plan.needsNativeSnapshot,
-                  let nativeSnapshot = try? nativeSystemCursorSnapshot(for: role, cursorName: cursorName) else {
-                continue
-            }
-
-            insertNativeRestoreSnapshot(nativeSnapshot, for: role, aliases: aliases, into: &snapshots)
-        }
-
-        restore(backups: snapshots, cursorNames: Set(snapshots.keys), connection: connection)
-        backups.removeAll()
-        appliedCursorNames.removeAll()
-    }
-
-    private func insertNativeRestoreSnapshot(
-        _ snapshot: CursorSnapshot,
-        for role: CursorSkinRole,
-        aliases: [String],
-        into snapshots: inout [String: CursorSnapshot]
-    ) {
-        let cursorName = PrivateCursorRoleMapping.registrationDefinition(for: role).cursorName
-        if snapshots[cursorName] == nil {
-            snapshots[cursorName] = snapshot
-        }
-
-        for alias in aliases where snapshots[alias] == nil {
-            snapshots[alias] = Self.renamedSnapshot(snapshot, cursorName: alias)
-        }
-    }
-
-    private func makeSnapshot(cursorName: String, image: NSImage, displaySize: CGFloat) throws -> CursorSnapshot {
-        var proposedRect = NSRect(origin: .zero, size: image.size)
-        guard let sourceCGImage = image.cgImage(forProposedRect: &proposedRect, context: nil, hints: nil) else {
-            throw RuntimeError("无法生成 \(cursorName) 的鼠标皮肤图片。")
-        }
-
-        let side = max(1, displaySize.rounded(.toNearestOrAwayFromZero))
-        let pixelSide = max(1, Int(side))
-        if sourceCGImage.width == pixelSide, sourceCGImage.height == pixelSide {
-            return CursorSnapshot(
-                cursorName: cursorName,
-                cursorSize: CGSize(width: side, height: side),
-                hotSpot: .zero,
-                frameCount: 1,
-                frameDuration: 0,
-                images: [sourceCGImage]
-            )
-        }
-
-        guard let buffer = TransparentImageRenderer.draw(
-            sourceCGImage,
-            width: pixelSide,
-            height: pixelSide,
-            interpolationQuality: .high
-        ), let cgImage = TransparentImageRenderer.makeImage(from: buffer) else {
-            throw RuntimeError("无法生成 \(cursorName) 的鼠标皮肤图片。")
-        }
-
-        return CursorSnapshot(
-            cursorName: cursorName,
-            cursorSize: CGSize(width: side, height: side),
-            hotSpot: .zero,
-            frameCount: 1,
-            frameDuration: 0,
-            images: [cgImage]
-        )
-    }
-
-    private func copyRegisteredCursor(named cursorName: String, connection: CGSConnectionID) throws -> CursorSnapshot {
-        if let coreCursorID = Self.coreCursorID(from: cursorName) {
-            return try copyCoreCursor(
-                named: cursorName,
-                cursorID: coreCursorID,
-                connection: connection
-            )
-        }
-
-        var cursorSize = CGSize.zero
-        var hotSpot = CGPoint.zero
-        var frameCount: UInt = 0
-        var frameDuration: CGFloat = 0
-        var imageArray: CFArray?
-
-        let error = cursorName.withCString { namePointer in
-            copyRegisteredCursorImages(
-                connection,
-                namePointer,
-                &cursorSize,
-                &hotSpot,
-                &frameCount,
-                &frameDuration,
-                &imageArray
-            )
-        }
-
-        guard error == .success, let imageArray, CFArrayGetCount(imageArray) > 0 else {
-            throw RuntimeError("当前系统不支持私有光标替换：无法备份 \(cursorName)。")
-        }
-
-        let images = try Self.images(from: imageArray, cursorName: cursorName)
-        return CursorSnapshot(
-            cursorName: cursorName,
-            cursorSize: cursorSize,
-            hotSpot: hotSpot,
-            frameCount: frameCount,
-            frameDuration: frameDuration,
-            images: images
-        )
-    }
-
-    private func copyCoreCursor(
-        named cursorName: String,
-        cursorID: Int32,
-        connection: CGSConnectionID
-    ) throws -> CursorSnapshot {
-        guard let coreCursorCopyImages else {
-            throw RuntimeError("当前系统不支持私有光标替换：缺少 CoreCursorCopyImages。")
-        }
-
-        var imageArray: CFArray?
-        var cursorSize = CGSize.zero
-        var hotSpot = CGPoint.zero
-        var frameCount: UInt = 0
-        var frameDuration: CGFloat = 0
-        let error = coreCursorCopyImages(
-            connection,
-            cursorID,
-            &imageArray,
-            &cursorSize,
-            &hotSpot,
-            &frameCount,
-            &frameDuration
-        )
-
-        guard error == .success, let imageArray, CFArrayGetCount(imageArray) > 0 else {
-            throw RuntimeError("当前系统不支持私有光标替换：无法备份 \(cursorName)。")
-        }
-
-        let images = try Self.images(from: imageArray, cursorName: cursorName)
-        return CursorSnapshot(
-            cursorName: cursorName,
-            cursorSize: cursorSize,
-            hotSpot: hotSpot,
-            frameCount: frameCount,
-            frameDuration: frameDuration,
-            images: images
-        )
-    }
-
-    private func nativeSystemCursorSnapshot(for role: CursorSkinRole, cursorName: String) throws -> CursorSnapshot {
-        guard let cursor = Self.appKitSystemCursor(for: role) else {
-            throw RuntimeError("无法安全读取 \(cursorName) 的系统默认图片。")
-        }
-
-        return try snapshot(from: cursor, cursorName: cursorName)
-    }
-
-    private func snapshot(from cursor: NSCursor, cursorName: String) throws -> CursorSnapshot {
-        var proposedRect = NSRect(origin: .zero, size: cursor.image.size)
-        let directImage = cursor.image.cgImage(forProposedRect: &proposedRect, context: nil, hints: nil)
-        let bitmapImage = cursor.image.tiffRepresentation
-            .flatMap(NSBitmapImageRep.init(data:))?
-            .cgImage
-        guard let image = directImage ?? bitmapImage else {
-            throw RuntimeError("无法读取 \(cursorName) 的系统默认图片。")
-        }
-
-        return CursorSnapshot(
-            cursorName: cursorName,
-            cursorSize: cursor.image.size,
-            hotSpot: cursor.hotSpot,
-            frameCount: 1,
-            frameDuration: 0,
-            images: [image]
-        )
-    }
-
-    private static func images(from imageArray: CFArray, cursorName: String) throws -> [CGImage] {
-        var images: [CGImage] = []
-        for index in 0..<CFArrayGetCount(imageArray) {
-            let value = CFArrayGetValueAtIndex(imageArray, index)
-            guard let value else {
-                continue
-            }
-            let image = unsafeBitCast(value, to: CGImage.self)
-            images.append(image)
-        }
-
-        guard !images.isEmpty else {
-            throw RuntimeError("当前系统不支持私有光标替换：无法读取 \(cursorName) 的原始图片。")
-        }
-
-        return images
-    }
-
-    private func register(_ snapshot: CursorSnapshot, connection: CGSConnectionID) throws {
-        let imageArray = snapshot.images as CFArray
-        var seed: Int32 = 0
-        let error = snapshot.cursorName.withCString { namePointer in
-            registerCursorWithImages(
-                connection,
-                namePointer,
-                true,
-                true,
-                snapshot.cursorSize,
-                snapshot.hotSpot,
-                snapshot.frameCount,
-                snapshot.frameDuration,
-                imageArray,
-                &seed
-            )
-        }
-
-        guard error == .success else {
-            throw RuntimeError("当前系统不支持私有光标替换：注册 \(snapshot.cursorName) 失败（\(error.rawValue)）。")
-        }
-    }
-
-    private func restore(
-        backups: [String: CursorSnapshot],
-        cursorNames: Set<String>,
-        connection: CGSConnectionID
-    ) {
-        for cursorName in cursorNames {
-            guard let backup = backups[cursorName] else {
-                continue
-            }
-            try? register(backup, connection: connection)
-        }
-    }
-
-    private static func symbol<T>(_ name: String, as type: T.Type) -> T? {
-        for handle in frameworkHandles() {
-            guard let symbol = dlsym(handle, name) else {
-                continue
-            }
-            return unsafeBitCast(symbol, to: type)
-        }
-        return nil
-    }
-
-    private static func coreCursorID(from cursorName: String) -> Int32? {
-        let prefix = "com.apple.cursor."
-        guard cursorName.hasPrefix(prefix) else {
-            return nil
-        }
-
-        return Int32(cursorName.dropFirst(prefix.count))
-    }
-
-    private static func appKitSystemCursor(for role: CursorSkinRole) -> NSCursor? {
-        switch role {
-        case .normal:
-            return BackgroundCursorSetter.cursor(selectorName: "arrowCursor") ?? .arrow
-        case .loading:
-            return BackgroundCursorSetter.cursor(selectorName: "busyButClickableCursor")
-        case .busy:
-            return BackgroundCursorSetter.cursor(selectorName: "operationNotAllowedCursor")
-        case .link:
-            return BackgroundCursorSetter.cursor(selectorName: "pointingHandCursor")
-        case .grab:
-            return BackgroundCursorSetter.cursor(selectorName: "openHandCursor")
-        case .grabbing:
-            return BackgroundCursorSetter.cursor(selectorName: "closedHandCursor")
-        case .copyDrag:
-            return BackgroundCursorSetter.cursor(selectorName: "dragCopyCursor")
-        case .move:
-            return nil
-        }
-    }
-
-    private static func restoreAliases(for role: CursorSkinRole) -> [String] {
-        switch role {
-        case .normal:
-            return ["com.apple.cursor.0"]
-        case .loading, .busy, .link, .grab, .grabbing, .move, .copyDrag:
-            return []
-        }
-    }
-
-    private static func renamedSnapshot(_ snapshot: CursorSnapshot, cursorName: String) -> CursorSnapshot {
-        CursorSnapshot(
-            cursorName: cursorName,
-            cursorSize: snapshot.cursorSize,
-            hotSpot: snapshot.hotSpot,
-            frameCount: snapshot.frameCount,
-            frameDuration: snapshot.frameDuration,
-            images: snapshot.images
-        )
-    }
-
-    private static func frameworkHandles() -> [UnsafeMutableRawPointer] {
-        let paths = [
-            "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics",
-            "/System/Library/Frameworks/ApplicationServices.framework/Frameworks/CoreGraphics.framework/CoreGraphics",
-            "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight",
-            "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices"
-        ]
-
-        var handles = paths.compactMap { dlopen($0, RTLD_NOW | RTLD_GLOBAL) }
-        if let defaultHandle = dlopen(nil, RTLD_NOW) {
-            handles.append(defaultHandle)
-        }
-        return handles
-    }
-}
-
 final class CursorSkinOverlay {
-    private var customSkinImages: [CursorSkinRole: NSImage] = [:]
-    private var presetSkinImages: [CursorSkinRole: NSImage]?
-    private let renderedImageCache = CursorSkinRenderedImageCache<NSImage>()
+    private enum ActiveSkinRoleUpdate {
+        case changed
+        case unchanged
+        case preservedOwnMask
+
+        var didChange: Bool {
+            self == .changed
+        }
+
+        var shouldSyncMask: Bool {
+            true
+        }
+    }
+
+    private let skinView = CursorSkinView()
+    private var window: NSWindow?
+    private var timer: Timer?
+    private var eventTap: CFMachPort?
+    private var runLoopSource: CFRunLoopSource?
+    private var globalMouseMonitor: Any?
+    private var skinImages: [CursorSkinRole: NSImage] = [:]
+    private var replacementCursors: [CursorSkinRole: NSCursor] = [:]
+    private var replacementCursorSignatures: [CursorSkinRole: CursorImageSignature] = [:]
+    private var defaultObservers: [NSObjectProtocol] = []
+    private var workspaceObservers: [NSObjectProtocol] = []
+    private var cursorSuppressedDisplayCounts: [CGDirectDisplayID: Int] = [:]
+    private var pendingDeferredSkinRefresh = false
+    private var appKitCursorHideCount = 0
+    private var privateCursorHideCount = 0
+    private var hasAppliedTransparentCursor = false
+    private var isBackgroundCursorSetAllowed = false
     private var isOverlayPausedForModal = false
     private var activeSkinRole: CursorSkinRole = .normal
-    private var registrar: PrivateCoreGraphicsCursorRegistrar?
-    private var isSkinEnabled = false
+    private var lastOverlayPoint: CGPoint?
+    private var lastRoleRefreshTime: TimeInterval = 0
 
     var activeSkinChanged: (() -> Void)?
-    var applyFailed: ((Error) -> Void)?
 
     var displaySize: CGFloat = 42 {
         didSet {
-            guard renderedImageCache.removeAllIfSideChanges(from: oldValue, to: displaySize) else {
-                return
-            }
-
+            skinView.setDisplaySize(resolvedDisplaySize)
+            lastOverlayPoint = nil
+            updateReplacementCursors()
+            refreshActiveSkin()
             if isEnabled {
-                do {
-                    try applyRegisteredCursors()
-                } catch {
-                    stop()
-                    applyFailed?(error)
-                }
+                updateOverlayPosition(force: true)
+                syncCursorMaskAndSkinVisibility()
             }
         }
     }
 
     var hasImage: Bool {
-        hasCustomImage(for: .normal)
-    }
-
-    var hasActiveImage: Bool {
-        activeImagesByRole[.normal] != nil
+        hasImage(for: .normal)
     }
 
     var currentCursorImage: NSImage? {
-        renderedCursorImage(for: activeSkinRole, in: activeImagesByRole, fallbackToNormal: true)
+        guard let skinImage = activeSkinImage() else {
+            return nil
+        }
+
+        return Self.cursorImage(from: skinImage, side: resolvedDisplaySize)
     }
 
     fileprivate var currentSkinRole: CursorSkinRole {
@@ -2445,19 +1345,15 @@ final class CursorSkinOverlay {
     }
 
     fileprivate func cursorImage(for role: CursorSkinRole) -> NSImage? {
-        customCursorImage(for: role)
-    }
+        guard let skinImage = skinImages[role] else {
+            return nil
+        }
 
-    fileprivate func customCursorImage(for role: CursorSkinRole) -> NSImage? {
-        renderedCursorImage(for: role, in: customSkinImages)
-    }
-
-    fileprivate var originalImagesByRole: [CursorSkinRole: NSImage] {
-        customSkinImages
+        return Self.cursorImage(from: skinImage, side: resolvedDisplaySize)
     }
 
     var isEnabled: Bool {
-        isSkinEnabled
+        timer != nil
     }
 
     func setImage(_ image: NSImage) {
@@ -2465,75 +1361,71 @@ final class CursorSkinOverlay {
     }
 
     fileprivate func setImage(_ image: NSImage, for role: CursorSkinRole) {
-        let hadPresetImages = presetSkinImages != nil
-        customSkinImages[role] = image
-        presetSkinImages = nil
-        if hadPresetImages {
-            renderedImageCache.removeAll()
-        } else {
-            renderedImageCache.removeImage(for: role)
+        skinImages[role] = image
+        skinView.setDisplaySize(resolvedDisplaySize)
+        updateReplacementCursor(for: role)
+        updateActiveSkinRoleIfNeeded()
+        refreshActiveSkin()
+        if isEnabled {
+            updateOverlayPosition(force: true)
+            syncCursorMaskAndSkinVisibility()
         }
-        activeSkinRole = .normal
-        activeSkinChanged?()
-    }
-
-    fileprivate func replaceImages(_ imagesByRole: [CursorSkinRole: NSImage]) {
-        customSkinImages = imagesByRole
-        presetSkinImages = nil
-        renderedImageCache.removeAll()
-        activeSkinRole = .normal
-        activeSkinChanged?()
+        if role == activeSkinRole || role == .normal {
+            activeSkinChanged?()
+        }
     }
 
     fileprivate func hasImage(for role: CursorSkinRole) -> Bool {
-        hasCustomImage(for: role)
-    }
-
-    fileprivate func hasCustomImage(for role: CursorSkinRole) -> Bool {
-        customSkinImages[role] != nil
-    }
-
-    fileprivate func setPresetImages(_ imagesByRole: [CursorSkinRole: NSImage]) {
-        presetSkinImages = imagesByRole
-        renderedImageCache.removeAll()
-        activeSkinRole = .normal
-        activeSkinChanged?()
-    }
-
-    fileprivate func clearPresetImages() {
-        guard presetSkinImages != nil else {
-            return
-        }
-
-        presetSkinImages = nil
-        renderedImageCache.removeAll()
-        activeSkinRole = .normal
-        activeSkinChanged?()
+        skinImages[role] != nil
     }
 
     func start() throws {
-        guard hasActiveImage else {
+        guard hasImage else {
             throw RuntimeError("请先上传并剪裁一张正常鼠标皮肤图片。")
+        }
+        guard !isEnabled else {
+            resumeAfterModal()
+            return
         }
 
         isOverlayPausedForModal = false
+        lastRoleRefreshTime = 0
+        skinView.setDisplaySize(resolvedDisplaySize)
         activeSkinRole = .normal
-        try applyRegisteredCursors()
-        isSkinEnabled = true
-        activeSkinChanged?()
+        updateReplacementCursors()
+        updateActiveSkinRoleIfNeeded()
+        refreshActiveSkin()
+        allowBackgroundCursorSetIfAvailable()
+        rebuildWindow()
+        updateOverlayPosition(force: true)
+        syncCursorMaskAndSkinVisibility()
+
+        let timer = Timer(timeInterval: cursorSkinRefreshInterval, repeats: true) { [weak self] _ in
+            self?.tick()
+        }
+        timer.tolerance = 0
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+        installObservers()
+        startGlobalMouseEventTap()
+        startGlobalMouseMonitor()
     }
 
     func stop() {
-        if let registrar {
-            registrar.restoreAllKnownSystemCursors()
-        } else {
-            try? PrivateCoreGraphicsCursorRegistrar().restoreAllKnownSystemCursors()
-        }
-        registrar = nil
-        isSkinEnabled = false
+        timer?.invalidate()
+        timer = nil
+        stopGlobalMouseMonitor()
+        stopGlobalMouseEventTap()
+        removeObservers()
+        restoreSystemCursor()
+        restoreBackgroundCursorSetPolicy()
+        skinView.clear()
+        window?.orderOut(nil)
+        window = nil
         isOverlayPausedForModal = false
-        activeSkinRole = .normal
-        activeSkinChanged?()
+        pendingDeferredSkinRefresh = false
+        lastOverlayPoint = nil
+        lastRoleRefreshTime = 0
     }
 
     func pauseForModal() {
@@ -2542,67 +1434,531 @@ final class CursorSkinOverlay {
         }
 
         isOverlayPausedForModal = true
-        registrar?.restore()
+        restoreSystemCursor()
+        restoreBackgroundCursorSetPolicy()
+        skinView.clear()
+        window?.orderOut(nil)
+        pendingDeferredSkinRefresh = false
+        lastOverlayPoint = nil
+        lastRoleRefreshTime = 0
     }
 
     func resumeAfterModal() {
-        guard isEnabled, hasActiveImage else {
+        guard isEnabled, hasImage else {
             return
         }
 
         isOverlayPausedForModal = false
-        do {
-            try applyRegisteredCursors()
-        } catch {
-            stop()
-            applyFailed?(error)
+        lastRoleRefreshTime = 0
+        updateActiveSkinRoleIfNeeded()
+        refreshActiveSkin()
+        rebuildWindowIfNeeded()
+        window?.orderFrontRegardless()
+        updateOverlayPosition(force: true)
+        allowBackgroundCursorSetIfAvailable()
+        syncCursorMaskAndSkinVisibility()
+        scheduleDeferredSkinRefresh()
+    }
+
+    fileprivate func handleGlobalMouseEvent(type: CGEventType, event: CGEvent) {
+        guard !isOverlayPausedForModal else {
+            return
+        }
+
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            if let eventTap {
+                CGEvent.tapEnable(tap: eventTap, enable: true)
+            }
+            updateOverlayPosition(at: Self.appKitPoint(fromQuartzPoint: event.location), force: true)
+            syncCursorMaskAndSkinVisibility()
+            scheduleDeferredSkinRefresh()
+            return
+        }
+
+        let roleUpdate = updateActiveSkinRoleIfNeeded()
+        updateOverlayPosition(at: Self.appKitPoint(fromQuartzPoint: event.location), force: true)
+        if roleUpdate.shouldSyncMask {
+            syncCursorMaskAndSkinVisibility()
+        }
+        scheduleDeferredSkinRefresh()
+    }
+
+    private func rebuildWindowIfNeeded() {
+        guard window == nil else {
+            return
+        }
+
+        rebuildWindow()
+    }
+
+    private func rebuildWindow() {
+        guard let firstScreen = NSScreen.screens.first else {
+            return
+        }
+
+        let frame = NSScreen.screens.dropFirst().reduce(firstScreen.frame) { partialFrame, screen in
+            partialFrame.union(screen.frame)
+        }
+
+        window?.orderOut(nil)
+        skinView.screenFrame = frame
+        skinView.frame = NSRect(origin: .zero, size: frame.size)
+        skinView.prepareForDisplay()
+
+        let overlayWindow = NSPanel(
+            contentRect: frame,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        overlayWindow.backgroundColor = .clear
+        overlayWindow.canHide = false
+        overlayWindow.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        overlayWindow.contentView = skinView
+        overlayWindow.hidesOnDeactivate = false
+        overlayWindow.hasShadow = false
+        overlayWindow.ignoresMouseEvents = true
+        overlayWindow.isFloatingPanel = true
+        overlayWindow.isOpaque = false
+        overlayWindow.level = cursorSkinWindowLevel
+        overlayWindow.orderFrontRegardless()
+        window = overlayWindow
+        updateOverlayPosition(force: true)
+        syncCursorMaskAndSkinVisibility()
+    }
+
+    private func tick() {
+        guard !isOverlayPausedForModal else {
+            return
+        }
+
+        let shouldRefreshRole = shouldRefreshActiveSkinRoleFromTimer()
+        let roleUpdate: ActiveSkinRoleUpdate = shouldRefreshRole ? updateActiveSkinRoleIfNeeded() : .unchanged
+
+        updateOverlayPosition(force: roleUpdate.didChange)
+        if roleUpdate.shouldSyncMask {
+            syncCursorMaskAndSkinVisibility()
         }
     }
 
-    private func applyRegisteredCursors() throws {
-        guard hasActiveImage else {
-            throw RuntimeError("请先上传并剪裁一张正常鼠标皮肤图片。")
+    private func shouldRefreshActiveSkinRoleFromTimer() -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastRoleRefreshTime >= cursorSkinRoleRefreshInterval else {
+            return false
         }
 
-        let registrar = try registrar ?? PrivateCoreGraphicsCursorRegistrar()
-        try registrar.apply(imagesByRole: renderedCursorImagesByRole(), displaySize: resolvedDisplaySize)
-        self.registrar = registrar
+        lastRoleRefreshTime = now
+        return true
     }
 
-    private func renderedCursorImagesByRole() -> [CursorSkinRole: NSImage] {
-        activeImagesByRole.reduce(into: [:]) { result, entry in
-            result[entry.key] = cachedRenderedCursorImage(for: entry.key, sourceImage: entry.value)
+    private func installObservers() {
+        defaultObservers.append(NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.rebuildWindow()
+            self?.scheduleDeferredSkinRefresh()
+        })
+        defaultObservers.append(NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.scheduleDeferredSkinRefresh()
+        })
+        defaultObservers.append(NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.scheduleDeferredSkinRefresh()
+        })
+        workspaceObservers.append(NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.scheduleDeferredSkinRefresh()
+        })
+    }
+
+    private func startGlobalMouseEventTap() {
+        guard eventTap == nil, PermissionCenter.hasInputMonitoring else {
+            return
+        }
+
+        let eventMask = [
+            CGEventType.mouseMoved,
+            .leftMouseDragged,
+            .rightMouseDragged,
+            .otherMouseDragged,
+            .leftMouseDown,
+            .leftMouseUp,
+            .rightMouseDown,
+            .rightMouseUp,
+            .otherMouseDown,
+            .otherMouseUp,
+            .scrollWheel
+        ].reduce(CGEventMask(0)) { mask, type in
+            mask | CGEventMask(1 << type.rawValue)
+        }
+
+        guard let tap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .tailAppendEventTap,
+            options: .listenOnly,
+            eventsOfInterest: eventMask,
+            callback: cursorSkinEventTapCallback,
+            userInfo: Unmanaged.passUnretained(self).toOpaque()
+        ) else {
+            return
+        }
+
+        let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+        eventTap = tap
+        runLoopSource = source
+    }
+
+    private func startGlobalMouseMonitor() {
+        guard globalMouseMonitor == nil else {
+            return
+        }
+
+        globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [
+                .mouseMoved,
+                .leftMouseDragged,
+                .rightMouseDragged,
+                .otherMouseDragged,
+                .leftMouseDown,
+                .rightMouseDown,
+                .otherMouseDown
+            ]
+        ) { [weak self] _ in
+            let roleUpdate = self?.updateActiveSkinRoleIfNeeded() ?? .unchanged
+            self?.updateOverlayPosition(force: true)
+            if roleUpdate.shouldSyncMask {
+                self?.syncCursorMaskAndSkinVisibility()
+            }
+            self?.scheduleDeferredSkinRefresh()
         }
     }
 
-    private func renderedCursorImage(
-        for role: CursorSkinRole,
-        in imagesByRole: [CursorSkinRole: NSImage],
-        fallbackToNormal: Bool = false
-    ) -> NSImage? {
-        if let image = imagesByRole[role] {
-            return cachedRenderedCursorImage(for: role, sourceImage: image)
+    private func stopGlobalMouseMonitor() {
+        if let globalMouseMonitor {
+            NSEvent.removeMonitor(globalMouseMonitor)
         }
-
-        guard fallbackToNormal, let normalImage = imagesByRole[.normal] else {
-            return nil
-        }
-
-        return cachedRenderedCursorImage(for: .normal, sourceImage: normalImage)
+        globalMouseMonitor = nil
     }
 
-    private var activeImagesByRole: [CursorSkinRole: NSImage] {
-        presetSkinImages ?? customSkinImages
+    private func stopGlobalMouseEventTap() {
+        if let tap = eventTap {
+            CGEvent.tapEnable(tap: tap, enable: false)
+        }
+        if let source = runLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+        }
+        eventTap = nil
+        runLoopSource = nil
+        pendingDeferredSkinRefresh = false
     }
 
-    private func cachedRenderedCursorImage(for role: CursorSkinRole, sourceImage: NSImage) -> NSImage {
-        renderedImageCache.image(
-            for: role,
-            sourceImage: sourceImage,
-            displaySide: resolvedDisplaySize
-        ) { image, side in
-            Self.cursorImage(from: image, side: side)
+    private func scheduleDeferredSkinRefresh() {
+        guard isEnabled, !isOverlayPausedForModal else {
+            return
         }
+
+        DispatchQueue.main.async { [weak self] in
+            guard let self, isEnabled, !isOverlayPausedForModal else {
+                return
+            }
+
+            let roleUpdate = updateActiveSkinRoleIfNeeded()
+            updateOverlayPosition(force: roleUpdate.didChange)
+            if roleUpdate.shouldSyncMask {
+                syncCursorMaskAndSkinVisibility()
+            }
+        }
+
+        guard !pendingDeferredSkinRefresh else {
+            return
+        }
+
+        pendingDeferredSkinRefresh = true
+        let delays: [TimeInterval] = [0.0, 0.001, 0.002, 0.004, 0.008, 0.012, 0.018, 0.028, 0.044, 0.064]
+        for (index, delay) in delays.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self else {
+                    return
+                }
+
+                if isEnabled, !isOverlayPausedForModal {
+                    rebuildWindowIfNeeded()
+                    let roleUpdate = updateActiveSkinRoleIfNeeded()
+                    updateOverlayPosition(force: index == 0 || roleUpdate.didChange)
+                    if roleUpdate.shouldSyncMask {
+                        syncCursorMaskAndSkinVisibility()
+                    }
+                }
+                if index == delays.count - 1 {
+                    pendingDeferredSkinRefresh = false
+                }
+            }
+        }
+    }
+
+    private func removeObservers() {
+        defaultObservers.forEach { NotificationCenter.default.removeObserver($0) }
+        workspaceObservers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
+        defaultObservers.removeAll()
+        workspaceObservers.removeAll()
+    }
+
+    @discardableResult
+    private func updateOverlayPosition(at point: CGPoint? = nil, force: Bool = false) -> Bool {
+        guard activeSkinImage() != nil, window != nil, !isOverlayPausedForModal else {
+            return false
+        }
+
+        let resolvedPoint = point ?? NSEvent.mouseLocation
+        guard force || shouldUpdateOverlayPosition(to: resolvedPoint) else {
+            return false
+        }
+
+        skinView.updatePosition(resolvedPoint)
+        lastOverlayPoint = resolvedPoint
+        return true
+    }
+
+    private func shouldUpdateOverlayPosition(to point: CGPoint) -> Bool {
+        guard let lastOverlayPoint else {
+            return true
+        }
+
+        let dx = point.x - lastOverlayPoint.x
+        let dy = point.y - lastOverlayPoint.y
+        return dx != 0 || dy != 0
+    }
+
+    private static func appKitPoint(fromQuartzPoint point: CGPoint) -> CGPoint {
+        let screenNumberKey = NSDeviceDescriptionKey("NSScreenNumber")
+
+        for screen in NSScreen.screens {
+            guard let screenNumber = screen.deviceDescription[screenNumberKey] as? NSNumber else {
+                continue
+            }
+
+            let quartzFrame = CGDisplayBounds(CGDirectDisplayID(screenNumber.uint32Value))
+            guard quartzFrame.contains(point) else {
+                continue
+            }
+
+            return CGPoint(
+                x: screen.frame.minX + point.x - quartzFrame.minX,
+                y: screen.frame.minY + quartzFrame.maxY - point.y
+            )
+        }
+
+        guard let mainScreen = NSScreen.screens.first else {
+            return point
+        }
+
+        return CGPoint(x: point.x, y: mainScreen.frame.maxY - point.y)
+    }
+
+    private func syncCursorMaskAndSkinVisibility() {
+        guard activeSkinImage() != nil, window != nil, !isOverlayPausedForModal else {
+            return
+        }
+
+        if applyReplacementCursor() {
+            skinView.setSkinVisible(false)
+            releaseRenderedSystemCursorSuppression()
+            return
+        }
+
+        let wasSystemCursorVisible = SystemCursorVisibility.isVisible() ?? true
+        skinView.setSkinVisible(true)
+        if wasSystemCursorVisible || !hasAppliedTransparentCursor {
+            TransparentSystemCursor.apply()
+            hasAppliedTransparentCursor = true
+        }
+        suppressRenderedSystemCursor(recoveringFromVisibleCursor: wasSystemCursorVisible)
+    }
+
+    private func suppressRenderedSystemCursor(recoveringFromVisibleCursor: Bool) {
+        if privateCursorHideCount == 0, PrivateSystemCursorSuppression.hide() {
+            privateCursorHideCount = 1
+        }
+
+        let targetAppKitHideCount = recoveringFromVisibleCursor
+            ? cursorSkinSuppressionRecoveryDepth
+            : cursorSkinSuppressionDepth
+        while appKitCursorHideCount < targetAppKitHideCount {
+            NSCursor.hide()
+            appKitCursorHideCount += 1
+        }
+
+        for displayID in Self.onlineDisplayIDs() {
+            let currentDepth = cursorSuppressedDisplayCounts[displayID, default: 0]
+            let targetDepth = recoveringFromVisibleCursor
+                ? cursorSkinSuppressionRecoveryDepth
+                : cursorSkinSuppressionDepth
+            guard currentDepth < targetDepth else {
+                continue
+            }
+
+            for _ in currentDepth..<targetDepth where CGDisplayHideCursor(displayID) == .success {
+                cursorSuppressedDisplayCounts[displayID, default: 0] += 1
+            }
+        }
+    }
+
+    private func releaseRenderedSystemCursorSuppression() {
+        for (displayID, hideCount) in cursorSuppressedDisplayCounts {
+            for _ in 0..<hideCount {
+                CGDisplayShowCursor(displayID)
+            }
+        }
+        cursorSuppressedDisplayCounts.removeAll()
+
+        while appKitCursorHideCount > 0 {
+            NSCursor.unhide()
+            appKitCursorHideCount -= 1
+        }
+        while privateCursorHideCount > 0 {
+            if PrivateSystemCursorSuppression.show() {
+                privateCursorHideCount -= 1
+            } else {
+                privateCursorHideCount = 0
+            }
+        }
+        hasAppliedTransparentCursor = false
+    }
+
+    private static func onlineDisplayIDs() -> [CGDirectDisplayID] {
+        var displayCount: UInt32 = 0
+        guard CGGetOnlineDisplayList(0, nil, &displayCount) == .success, displayCount > 0 else {
+            return [CGMainDisplayID()]
+        }
+
+        var displayIDs = [CGDirectDisplayID](repeating: 0, count: Int(displayCount))
+        guard CGGetOnlineDisplayList(displayCount, &displayIDs, &displayCount) == .success else {
+            return [CGMainDisplayID()]
+        }
+
+        return Array(displayIDs.prefix(Int(displayCount))).filter { $0 != 0 }
+    }
+
+    private func restoreSystemCursor() {
+        releaseRenderedSystemCursorSuppression()
+        NSCursor.arrow.set()
+    }
+
+    @discardableResult
+    private func applyReplacementCursor() -> Bool {
+        guard isEnabled, let replacementCursor = activeReplacementCursor() else {
+            return false
+        }
+
+        replacementCursor.set()
+        return true
+    }
+
+    private func activeReplacementCursor() -> NSCursor? {
+        replacementCursors[activeSkinRole] ?? replacementCursors[.normal]
+    }
+
+    private func updateReplacementCursors() {
+        for role in CursorSkinRole.allCases {
+            updateReplacementCursor(for: role)
+        }
+    }
+
+    private func updateReplacementCursor(for role: CursorSkinRole) {
+        guard let skinImage = skinImages[role] else {
+            replacementCursors.removeValue(forKey: role)
+            replacementCursorSignatures.removeValue(forKey: role)
+            return
+        }
+
+        let image = Self.cursorImage(from: skinImage, side: resolvedDisplaySize)
+        replacementCursors[role] = NSCursor(image: image, hotSpot: .zero)
+        replacementCursorSignatures[role] = CursorImageSignature(image: image)
+    }
+
+    private func allowBackgroundCursorSetIfAvailable() {
+        guard !isBackgroundCursorSetAllowed else {
+            return
+        }
+
+        isBackgroundCursorSetAllowed = BackgroundCursorSetter.setAllowed(true)
+    }
+
+    private func restoreBackgroundCursorSetPolicy() {
+        guard isBackgroundCursorSetAllowed else {
+            return
+        }
+
+        _ = BackgroundCursorSetter.setAllowed(false)
+        isBackgroundCursorSetAllowed = false
+    }
+
+    @discardableResult
+    private func updateActiveSkinRoleIfNeeded() -> ActiveSkinRoleUpdate {
+        let detection = SystemCursorRoleDetector.detect()
+        let desiredRole: CursorSkinRole
+
+        switch detection {
+        case .ownTransparentMask:
+            return .preservedOwnMask
+        case .role(let detectedRole) where hasImage(for: detectedRole):
+            desiredRole = detectedRole
+        case .role(.loading) where hasImage(for: .busy):
+            desiredRole = .busy
+        case .role, .normal:
+            if currentSystemCursorMatchesReplacementCursor() {
+                return .preservedOwnMask
+            }
+            desiredRole = .normal
+        }
+
+        guard desiredRole != activeSkinRole else {
+            return .unchanged
+        }
+
+        activeSkinRole = desiredRole
+        refreshActiveSkin()
+        activeSkinChanged?()
+        return .changed
+    }
+
+    private func currentSystemCursorMatchesReplacementCursor() -> Bool {
+        let currentCursor = NSCursor.currentSystem ?? NSCursor.current
+        guard let signature = CursorImageSignature(image: currentCursor.image) else {
+            return false
+        }
+
+        return replacementCursorSignatures.values.contains(signature)
+    }
+
+    private func refreshActiveSkin() {
+        guard let image = activeSkinImage() else {
+            skinView.clear()
+            lastOverlayPoint = nil
+            return
+        }
+
+        skinView.setImage(Self.cursorImage(from: image, side: resolvedDisplaySize))
+        skinView.setDisplaySize(resolvedDisplaySize)
+        lastOverlayPoint = nil
+    }
+
+    private func activeSkinImage() -> NSImage? {
+        skinImages[activeSkinRole] ?? skinImages[.normal]
     }
 
     private var resolvedDisplaySize: CGFloat {
@@ -2725,7 +2081,7 @@ final class CursorSkinCropController: NSObject {
         root.edgeInsets = AppTheme.rootInsets
 
         let title = NSTextField(labelWithString: "剪裁鼠标皮肤")
-        title.font = .systemFont(ofSize: 22, weight: .semibold)
+        title.font = .systemFont(ofSize: 20, weight: .semibold)
         title.textColor = .labelColor
         root.addArrangedSubview(title)
 
@@ -2750,7 +2106,7 @@ final class CursorSkinCropController: NSObject {
         root.addArrangedSubview(sliderRow(title: "纵向位置", slider: ySlider))
         root.addArrangedSubview(sliderRow(title: "剪裁大小", slider: sizeSlider))
 
-        statusLabel.font = AppTheme.messageFont
+        statusLabel.font = .systemFont(ofSize: 12)
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.lineBreakMode = .byWordWrapping
         statusLabel.maximumNumberOfLines = 2
@@ -2758,17 +2114,16 @@ final class CursorSkinCropController: NSObject {
 
         let buttonRow = NSStackView()
         buttonRow.orientation = .horizontal
-        buttonRow.spacing = 12
+        buttonRow.spacing = 10
         buttonRow.alignment = .centerY
-        buttonRow.heightAnchor.constraint(greaterThanOrEqualToConstant: 40).isActive = true
         let buttonSpacer = NSView()
         buttonSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
         buttonRow.addArrangedSubview(buttonSpacer)
-        buttonRow.addArrangedSubview(makeButton(title: "取消", symbolName: "xmark.circle", action: #selector(cancel)))
         buttonRow.addArrangedSubview(makeButton(title: "应用皮肤", symbolName: "checkmark.circle", action: #selector(applyCrop), emphasis: .primary))
+        buttonRow.addArrangedSubview(makeButton(title: "取消", symbolName: "xmark.circle", action: #selector(cancel)))
         root.addArrangedSubview(buttonRow)
 
-        let view = AppTheme.scrollContentView(containing: root)
+        let view = AppTheme.contentView(containing: root)
 
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 520, height: 560),
@@ -2835,10 +2190,10 @@ final class CursorSkinCropController: NSObject {
         AppTheme.styleControlRow(row)
 
         let label = NSTextField(labelWithString: title)
-        label.font = AppTheme.rowTitleFont
+        label.font = .systemFont(ofSize: 13, weight: .medium)
         label.textColor = .secondaryLabelColor
         label.widthAnchor.constraint(equalToConstant: AppTheme.labelColumnWidth).isActive = true
-        slider.controlSize = .regular
+        slider.controlSize = .small
         slider.widthAnchor.constraint(greaterThanOrEqualToConstant: 260).isActive = true
         slider.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
@@ -3458,330 +2813,22 @@ extension CursorSkinCropController: NSWindowDelegate {
     }
 }
 
-private final class CursorSmokePlacementPreviewView: NSView {
-    var image: NSImage? {
-        didSet {
-            needsDisplay = true
-        }
-    }
-
-    var selectedPoint: CursorSmokeEmitterPoint? {
-        didSet {
-            needsDisplay = true
-        }
-    }
-
-    var pointSelected: ((CursorSmokeEmitterPoint) -> Void)?
-
-    override var isOpaque: Bool {
-        false
-    }
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        wantsLayer = true
-        layer?.cornerCurve = .continuous
-        layer?.cornerRadius = 14
-        layer?.masksToBounds = true
-        setContentHuggingPriority(.required, for: .horizontal)
-        setContentHuggingPriority(.required, for: .vertical)
-    }
-
-    required init?(coder: NSCoder) {
-        nil
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-
-        let roundedPath = NSBezierPath(roundedRect: bounds, xRadius: 14, yRadius: 14)
-        AppTheme.raisedBackgroundColor.setFill()
-        roundedPath.fill()
-        AppTheme.borderColor.setStroke()
-        roundedPath.lineWidth = 1
-        roundedPath.stroke()
-
-        guard let image else {
-            return
-        }
-
-        let rect = imageRect(for: image)
-        image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
-
-        guard let selectedPoint else {
-            return
-        }
-
-        let markerPoint = CGPoint(
-            x: rect.minX + rect.width * CGFloat(selectedPoint.x),
-            y: rect.maxY - rect.height * CGFloat(selectedPoint.y)
-        )
-        drawMarker(at: markerPoint)
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        guard let image else {
-            return
-        }
-
-        let location = convert(event.locationInWindow, from: nil)
-        let rect = imageRect(for: image)
-        guard rect.contains(location) else {
-            return
-        }
-
-        let point = CursorSmokeEmitterPoint(
-            x: Double((location.x - rect.minX) / rect.width),
-            y: Double(1 - (location.y - rect.minY) / rect.height)
-        )
-        selectedPoint = point
-        pointSelected?(point)
-    }
-
-    private func imageRect(for image: NSImage) -> CGRect {
-        let contentRect = bounds.insetBy(dx: 24, dy: 24)
-        let imageSize = image.size
-        guard imageSize.width > 0, imageSize.height > 0 else {
-            return contentRect
-        }
-
-        let scale = min(contentRect.width / imageSize.width, contentRect.height / imageSize.height)
-        let width = imageSize.width * scale
-        let height = imageSize.height * scale
-        return CGRect(
-            x: contentRect.midX - width / 2,
-            y: contentRect.midY - height / 2,
-            width: width,
-            height: height
-        )
-    }
-
-    private func drawMarker(at point: CGPoint) {
-        NSColor.controlAccentColor.setStroke()
-        NSColor.controlAccentColor.withAlphaComponent(0.18).setFill()
-
-        let radius: CGFloat = 9
-        let markerRect = CGRect(
-            x: point.x - radius,
-            y: point.y - radius,
-            width: radius * 2,
-            height: radius * 2
-        )
-        let oval = NSBezierPath(ovalIn: markerRect)
-        oval.lineWidth = 2
-        oval.fill()
-        oval.stroke()
-
-        let crosshair = NSBezierPath()
-        crosshair.move(to: CGPoint(x: point.x - 14, y: point.y))
-        crosshair.line(to: CGPoint(x: point.x + 14, y: point.y))
-        crosshair.move(to: CGPoint(x: point.x, y: point.y - 14))
-        crosshair.line(to: CGPoint(x: point.x, y: point.y + 14))
-        crosshair.lineWidth = 1.5
-        crosshair.stroke()
-    }
-}
-
-final class CursorSmokePlacementController: NSObject {
-    private let cursorImage: NSImage
-    private let initialPoint: CursorSmokeEmitterPoint?
-    private let applyHandler: (CursorSmokeEmitterPoint) -> Void
-    private let cancelHandler: () -> Void
-
-    private var window: NSWindow!
-    private let previewView = CursorSmokePlacementPreviewView(frame: NSRect(x: 0, y: 0, width: 260, height: 260))
-    private let statusLabel = NSTextField(labelWithString: "")
-    private var didFinish = false
-
-    init(
-        cursorImage: NSImage,
-        initialPoint: CursorSmokeEmitterPoint? = nil,
-        applyHandler: @escaping (CursorSmokeEmitterPoint) -> Void,
-        cancelHandler: @escaping () -> Void = {}
-    ) {
-        self.cursorImage = cursorImage
-        self.initialPoint = initialPoint
-        self.applyHandler = applyHandler
-        self.cancelHandler = cancelHandler
-        super.init()
-        buildWindow()
-    }
-
-    func show() {
-        window.level = cropWindowLevel
-        window.orderFrontRegardless()
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-    }
-
-    private func buildWindow() {
-        let root = NSStackView()
-        root.orientation = .vertical
-        root.alignment = .width
-        root.spacing = 16
-        root.edgeInsets = AppTheme.rootInsets
-
-        let title = NSTextField(labelWithString: "选择尾焰位置")
-        title.font = .systemFont(ofSize: 20, weight: .semibold)
-        title.textColor = .labelColor
-        root.addArrangedSubview(title)
-
-        previewView.image = cursorImage
-        previewView.selectedPoint = initialPoint
-        previewView.widthAnchor.constraint(equalToConstant: 260).isActive = true
-        previewView.heightAnchor.constraint(equalToConstant: 260).isActive = true
-        previewView.pointSelected = { [weak self] point in
-            self?.finish(with: point)
-        }
-        root.addArrangedSubview(centeredView(previewView))
-
-        statusLabel.stringValue = "点击鼠标图片上的位置，尾焰会从那里发出。"
-        statusLabel.font = .systemFont(ofSize: 12)
-        statusLabel.textColor = .secondaryLabelColor
-        statusLabel.lineBreakMode = .byWordWrapping
-        statusLabel.maximumNumberOfLines = 2
-        root.addArrangedSubview(messageView(for: statusLabel))
-
-        let buttonRow = NSStackView()
-        buttonRow.orientation = .horizontal
-        buttonRow.spacing = 12
-        buttonRow.alignment = .centerY
-        buttonRow.heightAnchor.constraint(greaterThanOrEqualToConstant: 40).isActive = true
-        let spacer = NSView()
-        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        buttonRow.addArrangedSubview(spacer)
-        buttonRow.addArrangedSubview(makeButton(title: "取消", symbolName: "xmark.circle", action: #selector(cancel)))
-        root.addArrangedSubview(buttonRow)
-
-        let view = AppTheme.scrollContentView(containing: root)
-        window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 500),
-            styleMask: [.titled, .closable, .miniaturizable],
-            backing: .buffered,
-            defer: false
-        )
-        window.center()
-        window.level = cropWindowLevel
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        window.hidesOnDeactivate = false
-        window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 420, height: 460)
-        window.title = "选择尾焰位置"
-        window.delegate = self
-        AppTheme.configureWindow(window)
-        window.contentView = view
-    }
-
-    private func centeredView(_ view: NSView) -> NSView {
-        let row = NSStackView()
-        row.orientation = .horizontal
-        row.alignment = .centerY
-        let leadingSpacer = NSView()
-        let trailingSpacer = NSView()
-        leadingSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        trailingSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        row.addArrangedSubview(leadingSpacer)
-        row.addArrangedSubview(view)
-        row.addArrangedSubview(trailingSpacer)
-        return row
-    }
-
-    private func messageView(for label: NSTextField) -> NSView {
-        let container = NSStackView()
-        container.orientation = .horizontal
-        container.alignment = .top
-        container.spacing = 8
-        container.edgeInsets = AppTheme.rowInsets
-        AppTheme.styleCard(
-            container,
-            backgroundColor: AppTheme.messageBackgroundColor,
-            borderColor: NSColor.controlAccentColor.withAlphaComponent(0.18),
-            cornerRadius: AppTheme.compactCornerRadius
-        )
-        if let image = NSImage(systemSymbolName: "info.circle", accessibilityDescription: label.stringValue) {
-            let imageView = NSImageView(image: image)
-            imageView.translatesAutoresizingMaskIntoConstraints = false
-            imageView.imageScaling = .scaleProportionallyDown
-            imageView.contentTintColor = .controlAccentColor
-            NSLayoutConstraint.activate([
-                imageView.widthAnchor.constraint(equalToConstant: 20),
-                imageView.heightAnchor.constraint(equalToConstant: 20)
-            ])
-            container.addArrangedSubview(imageView)
-        }
-        container.addArrangedSubview(label)
-        return container
-    }
-
-    private func makeButton(
-        title: String,
-        symbolName: String? = nil,
-        action: Selector,
-        emphasis: ButtonEmphasis = .secondary
-    ) -> NSButton {
-        let button = NSButton(title: title, target: self, action: action)
-        configureButton(
-            button,
-            title: title,
-            symbolName: symbolName,
-            emphasis: emphasis
-        )
-        return button
-    }
-
-    private func finish(with point: CursorSmokeEmitterPoint) {
-        guard !didFinish else {
-            return
-        }
-
-        didFinish = true
-        window.close()
-        applyHandler(point)
-    }
-
-    @objc private func cancel() {
-        didFinish = true
-        window.close()
-        cancelHandler()
-    }
-}
-
-extension CursorSmokePlacementController: NSWindowDelegate {
-    func windowWillClose(_ notification: Notification) {
-        guard !didFinish else {
-            return
-        }
-
-        didFinish = true
-        cancelHandler()
-    }
-}
-
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settingsManager = MouseSettingsManager()
-    private let settingsStore = AppSettingsFileStore.defaultStore()
     private let eventOptimizer = MouseEventOptimizer()
     private let cursorTrailOverlay = CursorTrailOverlay()
-    private let cursorAssistOverlay = CursorAssistOverlay()
     private let cursorSkinOverlay = CursorSkinOverlay()
-    private let cursorSmokeOverlay = CursorSmokeOverlay()
 
     private var window: NSWindow!
     private var mouseOptionsWindow: NSWindow?
     private var cursorSkinCropController: CursorSkinCropController?
-    private var cursorSmokePlacementController: CursorSmokePlacementController?
     private var cursorSkinUploadID = 0
-    private var cursorSmokeUploadID = 0
     private var permissionPollTimer: Timer?
     private var permissionPollDeadline: Date?
     private var pendingRealtimeStart = false
     private var scrollBoostEnabled = false
     private var automaticPermissionGuideEnabled = false
     private var lastOpenedPermissionPane: PermissionPane?
-    private var isRestoringSavedSettings = false
-    private var isTerminating = false
-    private var hasHandledTerminationEffects = false
-    private var lastSettingsSaveErrorDescription: String?
     private let accessibilityStatus = NSTextField(labelWithString: "")
     private let inputMonitoringStatus = NSTextField(labelWithString: "")
     private let eventTapStatus = NSTextField(labelWithString: "")
@@ -3791,59 +2838,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let scrollSpeedSlider = NSSlider(value: defaultScrollSpeed, minValue: 0.25, maxValue: 2.00, target: nil, action: nil)
     private let scrollGainSlider = NSSlider(value: 1.25, minValue: 0.75, maxValue: 2.50, target: nil, action: nil)
     private let skinSizeSlider = NSSlider(value: 42, minValue: 24, maxValue: 96, target: nil, action: nil)
-    private let trailInitialOpacitySlider = NSSlider(
-        value: AppSettingsArchive.defaultTrailInitialOpacity,
-        minValue: 0.05,
-        maxValue: 1.00,
-        target: nil,
-        action: nil
-    )
-    private let trailFadeRateSlider = NSSlider(
-        value: AppSettingsArchive.defaultTrailFadeRate,
-        minValue: 0.40,
-        maxValue: 3.00,
-        target: nil,
-        action: nil
-    )
-    private let smokeInitialOpacitySlider = NSSlider(
-        value: AppSettingsArchive.defaultSmokeInitialOpacity,
-        minValue: 0.05,
-        maxValue: 1.00,
-        target: nil,
-        action: nil
-    )
-    private let smokeFadeRateSlider = NSSlider(
-        value: AppSettingsArchive.defaultSmokeFadeRate,
-        minValue: 0.40,
-        maxValue: 3.00,
-        target: nil,
-        action: nil
-    )
     private let mouseSpeedValueLabel = NSTextField(labelWithString: "")
     private let scrollSpeedValueLabel = NSTextField(labelWithString: "")
     private let scrollGainValueLabel = NSTextField(labelWithString: "")
     private let skinSizeValueLabel = NSTextField(labelWithString: "")
-    private let trailInitialOpacityValueLabel = NSTextField(labelWithString: "")
-    private let trailFadeRateValueLabel = NSTextField(labelWithString: "")
-    private let smokeInitialOpacityValueLabel = NSTextField(labelWithString: "")
-    private let smokeFadeRateValueLabel = NSTextField(labelWithString: "")
-    private let mouseTrailSwitch = NSSwitch()
-    private let cursorAssistSwitch = NSSwitch()
-    private let cursorSkinSwitch = NSSwitch()
-    private let cursorSmokeSwitch = NSSwitch()
-    private let cursorSmokeIdleSwitch = NSSwitch()
-    private let naturalScrollSwitch = NSSwitch()
+    private let mouseTrailCheckbox = NSButton(checkboxWithTitle: "鼠标残影", target: nil, action: nil)
+    private let cursorSkinCheckbox = NSButton(checkboxWithTitle: "鼠标皮肤", target: nil, action: nil)
+    private let naturalScrollCheckbox = NSButton(checkboxWithTitle: "自然滚动", target: nil, action: nil)
     private let realtimeButton = NSButton(title: "启动滚动增强", target: nil, action: nil)
     private let skinStatus = NSTextField(labelWithString: "未选择皮肤")
-    private let smokeStatus = NSTextField(labelWithString: "未设置尾焰")
-    private let effectPreviewImageView = NSImageView()
     private var skinPreviewImageViews: [CursorSkinRole: NSImageView] = [:]
     private var skinPreviewLabels: [CursorSkinRole: NSTextField] = [:]
     private var skinPreviewCards: [CursorSkinRole: NSView] = [:]
-    private var customSkinPresetCard: NSView?
-    private var customSkinPresetImageView: NSImageView?
-    private var builtInSkinPresetCards: [String: NSView] = [:]
-    private var activeBuiltInSkinPresetID: String?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
@@ -3851,18 +2857,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self?.syncCursorTrailStyle()
             self?.updateSkinPreview()
         }
-        cursorSkinOverlay.applyFailed = { [weak self] error in
-            self?.cursorSkinSwitch.state = .off
-            self?.activeBuiltInSkinPresetID = nil
-            self?.syncCursorTrailStyle()
-            self?.showDetail("鼠标皮肤已关闭：\(error.localizedDescription)")
-            self?.showOptionsDetail("鼠标皮肤已关闭：\(error.localizedDescription)")
-            self?.updateSkinStatus()
-            self?.saveCurrentSettings()
-        }
         configureControls()
         buildWindow()
-        restoreSavedSettings()
         refreshStatuses()
         startAutomaticPermissionGuideIfNeeded()
         NSApp.activate(ignoringOtherApps: true)
@@ -3874,39 +2870,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             slider.target = self
             slider.action = #selector(liveSensitivityChanged)
         }
-        [trailInitialOpacitySlider, trailFadeRateSlider, smokeInitialOpacitySlider, smokeFadeRateSlider].forEach { slider in
-            slider.isContinuous = true
-            slider.target = self
-            slider.action = #selector(effectOpacityChanged)
+        [mouseTrailCheckbox, cursorSkinCheckbox, naturalScrollCheckbox].forEach { checkbox in
+            checkbox.controlSize = .regular
+            checkbox.font = .systemFont(ofSize: 13, weight: .medium)
         }
-        [
-            mouseTrailSwitch,
-            cursorAssistSwitch,
-            cursorSkinSwitch,
-            cursorSmokeSwitch,
-            cursorSmokeIdleSwitch,
-            naturalScrollSwitch
-        ].forEach { toggle in
-            toggle.controlSize = .regular
-        }
-        naturalScrollSwitch.target = self
-        naturalScrollSwitch.action = #selector(naturalScrollChanged)
-        [
-            mouseSpeedValueLabel,
-            scrollSpeedValueLabel,
-            scrollGainValueLabel,
-            skinSizeValueLabel,
-            trailInitialOpacityValueLabel,
-            trailFadeRateValueLabel,
-            smokeInitialOpacityValueLabel,
-            smokeFadeRateValueLabel
-        ].forEach(configureValueLabel)
+        [mouseSpeedValueLabel, scrollSpeedValueLabel, scrollGainValueLabel, skinSizeValueLabel].forEach(configureValueLabel)
         updateSliderValueLabels()
     }
 
     private func configureValueLabel(_ label: NSTextField) {
         label.alignment = .right
-        label.font = AppTheme.valueFont
+        label.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         label.textColor = .secondaryLabelColor
         label.widthAnchor.constraint(equalToConstant: AppTheme.valueColumnWidth).isActive = true
     }
@@ -3928,28 +2902,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             scrollGainSlider.doubleValue
         )
         skinSizeValueLabel.stringValue = "\(Int(skinSizeSlider.doubleValue)) px"
-        trailInitialOpacityValueLabel.stringValue = percentageText(trailInitialOpacitySlider.doubleValue)
-        smokeInitialOpacityValueLabel.stringValue = percentageText(smokeInitialOpacitySlider.doubleValue)
-        trailFadeRateValueLabel.stringValue = rateText(trailFadeRateSlider.doubleValue)
-        smokeFadeRateValueLabel.stringValue = rateText(smokeFadeRateSlider.doubleValue)
-    }
-
-    private func percentageText(_ value: Double) -> String {
-        "\(Int((value * 100).rounded()))%"
-    }
-
-    private func rateText(_ value: Double) -> String {
-        String(format: "%.1fx", locale: Locale(identifier: "en_US_POSIX"), value)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
-    }
-
-    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        isTerminating = true
-        handleTerminationEffects()
-        return .terminateNow
+        false
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -3959,52 +2915,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return true
     }
 
-    func windowWillClose(_ notification: Notification) {
-        guard !isTerminating else {
-            return
-        }
-
-        guard let closingWindow = notification.object as? NSWindow,
-              closingWindow === window || closingWindow === mouseOptionsWindow else {
-            return
-        }
-
-        isTerminating = true
-        handleTerminationEffects()
-        NSApp.terminate(nil)
-    }
-
     func applicationWillTerminate(_ notification: Notification) {
-        handleTerminationEffects()
-    }
-
-    private func handleTerminationEffects() {
-        guard !hasHandledTerminationEffects else {
-            return
-        }
-
-        hasHandledTerminationEffects = true
-        saveCurrentSettings()
-
-        let actions = AppTerminationPolicy.actions(cursorSkinEnabled: cursorSkinOverlay.isEnabled)
-        if actions.shouldWriteSystemMouseSettings {
-            try? settingsManager.apply(
-                mouseSpeed: mouseSpeedSlider.doubleValue,
-                scrollSpeed: scrollSpeedSlider.doubleValue,
-                naturalScroll: naturalScrollSwitch.state == .on
-            )
-        }
-
-        if actions.shouldRestoreRegisteredCursorSkin {
-            cursorSkinOverlay.stop()
-        }
-
-        if actions.shouldStopRuntimeOnlyEffects {
-            cursorSmokeOverlay.stop()
-            cursorAssistOverlay.stop()
-            cursorTrailOverlay.stop()
-            eventOptimizer.stop()
-        }
+        cursorSkinOverlay.stop()
+        cursorTrailOverlay.stop()
+        eventOptimizer.stop()
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -4023,7 +2937,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         addRootSubview(settingsSection(), to: root)
         addRootSubview(realtimeSection(), to: root)
 
-        detailStatus.font = AppTheme.messageFont
+        detailStatus.font = .systemFont(ofSize: 12)
         detailStatus.textColor = .secondaryLabelColor
         detailStatus.lineBreakMode = .byWordWrapping
         detailStatus.maximumNumberOfLines = 2
@@ -4032,13 +2946,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         addRootSubview(messageView(for: detailStatus, symbolName: "info.circle"), to: root)
 
-        let view = AppTheme.scrollContentView(containing: root)
+        let view = AppTheme.contentView(containing: root)
 
         window = makeAppWindow(
             contentRect: NSRect(origin: .zero, size: AppTheme.mainWindowSize),
             title: appName
         )
-        window.delegate = self
         window.center()
         window.minSize = NSSize(width: 640, height: 640)
         window.contentView = view
@@ -4049,30 +2962,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let row = NSStackView()
         row.orientation = .horizontal
         row.alignment = .centerY
-        row.distribution = .fill
-        row.spacing = 16
+        row.spacing = 14
 
         let badge = symbolBadge(systemName: "cursorarrow.motionlines", fallback: "M")
 
         let stack = NSStackView()
         stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.distribution = .fill
         stack.spacing = 5
-        stack.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
         let title = NSTextField(labelWithString: "灵动光标")
-        forceLeftAlignedText(title)
-        title.font = AppTheme.heroTitleFont
+        title.font = .systemFont(ofSize: 25, weight: .semibold)
         title.textColor = .labelColor
 
         let subtitle = NSTextField(labelWithString: "用 macOS 辅助功能和输入监控权限增强鼠标体验。")
-        forceLeftAlignedText(subtitle)
-        subtitle.font = AppTheme.heroSubtitleFont
+        subtitle.font = .systemFont(ofSize: 13)
         subtitle.textColor = .secondaryLabelColor
         subtitle.lineBreakMode = .byWordWrapping
         subtitle.maximumNumberOfLines = 2
-        subtitle.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
         stack.addArrangedSubview(title)
         stack.addArrangedSubview(subtitle)
@@ -4117,11 +3023,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             subtitle: "写入 macOS 鼠标速度、滚轮速度和自然滚动偏好。",
             symbolName: "gearshape"
         )
-        naturalScrollSwitch.state = .on
+        naturalScrollCheckbox.state = .on
 
         addSectionSubview(actionRow(
             title: "鼠标选项",
-            detail: "打开皮肤、残影、尾焰、鼠标灵敏度和滚轮灵敏度设置。",
+            detail: "打开皮肤、残影、鼠标灵敏度和滚轮灵敏度设置。",
             symbolName: "slider.horizontal.3",
             buttonTitle: "打开",
             buttonSymbolName: "arrow.up.right.square",
@@ -4131,13 +3037,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         addSectionSubview(toggleRow(
             title: "自然滚动",
             detail: "保持与触控板一致的滚动方向。",
-            toggle: naturalScrollSwitch,
+            checkbox: naturalScrollCheckbox,
             symbolName: "arrow.up.and.down"
         ), to: stack)
 
         addSectionSubview(buttonBar([
-            makeButton(title: "恢复默认", symbolName: "arrow.counterclockwise", action: #selector(restoreDefaults)),
-            makeButton(title: "应用推荐设置", symbolName: "checkmark.circle", action: #selector(applyRecommendedSettings), emphasis: .primary)
+            makeButton(title: "应用推荐设置", symbolName: "checkmark.circle", action: #selector(applyRecommendedSettings), emphasis: .primary),
+            makeButton(title: "恢复默认", symbolName: "arrow.counterclockwise", action: #selector(restoreDefaults))
         ]), to: stack)
 
         return stack
@@ -4149,122 +3055,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let titleRow = NSStackView()
         titleRow.orientation = .horizontal
         titleRow.alignment = .centerY
-        titleRow.distribution = .fill
         titleRow.spacing = 14
         titleRow.addArrangedSubview(symbolBadge(systemName: "slider.horizontal.3", fallback: "选"))
 
         let title = NSTextField(labelWithString: "鼠标选项")
-        forceLeftAlignedText(title)
-        title.font = .systemFont(ofSize: 23, weight: .semibold)
+        title.font = .systemFont(ofSize: 22, weight: .semibold)
         title.textColor = .labelColor
         let titleSpacer = NSView()
         titleSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
         titleRow.addArrangedSubview(title)
         titleRow.addArrangedSubview(titleSpacer)
-        titleRow.addArrangedSubview(makeButton(
-            title: "返回",
-            symbolName: "chevron.backward",
-            action: #selector(closeMouseOptions)
-        ))
         addRootSubview(titleRow, to: root)
 
-        mouseTrailSwitch.target = self
-        mouseTrailSwitch.action = #selector(toggleMouseTrail)
-        mouseTrailSwitch.state = cursorTrailOverlay.isEnabled ? .on : .off
-        cursorAssistSwitch.target = self
-        cursorAssistSwitch.action = #selector(toggleCursorAssist)
-        cursorAssistSwitch.state = cursorAssistOverlay.isEnabled ? .on : .off
-        cursorSkinSwitch.target = self
-        cursorSkinSwitch.action = #selector(toggleCursorSkin)
-        cursorSkinSwitch.state = cursorSkinOverlay.isEnabled ? .on : .off
-        cursorSmokeSwitch.target = self
-        cursorSmokeSwitch.action = #selector(toggleCursorSmoke)
-        cursorSmokeSwitch.state = cursorSmokeOverlay.isEnabled ? .on : .off
-        cursorSmokeIdleSwitch.target = self
-        cursorSmokeIdleSwitch.action = #selector(toggleCursorSmokeIdle)
-        cursorSmokeIdleSwitch.state = cursorSmokeOverlay.emitsWhenIdle ? .on : .off
+        mouseTrailCheckbox.target = self
+        mouseTrailCheckbox.action = #selector(toggleMouseTrail)
+        mouseTrailCheckbox.state = cursorTrailOverlay.isEnabled ? .on : .off
+        cursorSkinCheckbox.target = self
+        cursorSkinCheckbox.action = #selector(toggleCursorSkin)
+        cursorSkinCheckbox.state = cursorSkinOverlay.isEnabled ? .on : .off
         skinSizeSlider.isContinuous = true
         skinSizeSlider.target = self
         skinSizeSlider.action = #selector(skinSizeChanged)
-        skinStatus.font = AppTheme.messageFont
+        skinStatus.font = .systemFont(ofSize: 12)
         skinStatus.textColor = .secondaryLabelColor
         skinStatus.lineBreakMode = .byWordWrapping
         skinStatus.maximumNumberOfLines = 2
-        smokeStatus.font = AppTheme.messageFont
-        smokeStatus.textColor = .secondaryLabelColor
-        smokeStatus.lineBreakMode = .byWordWrapping
-        smokeStatus.maximumNumberOfLines = 2
 
         let skinSection = section(
             title: "皮肤和效果",
-            subtitle: "选择自带皮肤，或为常用鼠标状态分别上传自定义皮肤。",
+            subtitle: "上传图片生成运行时光标，并可叠加轻量残影。",
             symbolName: "wand.and.stars"
         )
         addSectionSubview(toggleRow(
             title: "鼠标残影",
             detail: "给移动轨迹增加轻量视觉反馈。",
-            toggle: mouseTrailSwitch,
+            checkbox: mouseTrailCheckbox,
             symbolName: "sparkles"
-        ), to: skinSection)
-        addSectionSubview(sliderRow(
-            title: "残影透明度",
-            slider: trailInitialOpacitySlider,
-            valueLabel: trailInitialOpacityValueLabel
-        ), to: skinSection)
-        addSectionSubview(sliderRow(
-            title: "残影衰减",
-            slider: trailFadeRateSlider,
-            valueLabel: trailFadeRateValueLabel
         ), to: skinSection)
         addSectionSubview(toggleRow(
             title: "鼠标皮肤",
             detail: "使用上传图片替换当前运行时光标。",
-            toggle: cursorSkinSwitch,
+            checkbox: cursorSkinCheckbox,
             symbolName: "cursorarrow"
         ), to: skinSection)
-        addSectionSubview(toggleRow(
-            title: "鼠标辅助",
-            detail: "在真实点击点显示一枚小鼠标，方便看清皮肤左上角的点击位置。",
-            toggle: cursorAssistSwitch,
-            symbolName: "cursorarrow.click"
-        ), to: skinSection)
-        addSectionSubview(toggleRow(
-            title: "尾焰",
-            detail: "从鼠标上的指定位置发出上传的尾焰图片。",
-            toggle: cursorSmokeSwitch,
-            symbolName: "wind"
-        ), to: skinSection)
-        addSectionSubview(toggleRow(
-            title: "静止显示",
-            detail: "鼠标不动时也持续发出尾焰。",
-            toggle: cursorSmokeIdleSwitch,
-            symbolName: "flame"
-        ), to: skinSection)
-        addSectionSubview(actionRow(
-            title: "鼠标尾焰",
-            detail: "设置尾焰图片，并点击鼠标预览选择发出位置。",
-            symbolName: "photo",
-            buttonTitle: "设置尾焰",
-            buttonSymbolName: "square.and.arrow.up",
-            action: #selector(selectCursorSmokeImage),
-            emphasis: .primary
-        ), to: skinSection)
-        addSectionSubview(sliderRow(
-            title: "尾焰透明度",
-            slider: smokeInitialOpacitySlider,
-            valueLabel: smokeInitialOpacityValueLabel
-        ), to: skinSection)
-        addSectionSubview(sliderRow(
-            title: "尾焰衰减",
-            slider: smokeFadeRateSlider,
-            valueLabel: smokeFadeRateValueLabel
-        ), to: skinSection)
-        addSectionSubview(effectPreviewRow(), to: skinSection)
-        addSectionSubview(builtInSkinLibraryRow(), to: skinSection)
+        addSectionSubview(skinUploadRow(), to: skinSection)
         addSectionSubview(skinPreviewRow(), to: skinSection)
         addSectionSubview(sliderRow(title: "皮肤大小", slider: skinSizeSlider, valueLabel: skinSizeValueLabel), to: skinSection)
         addSectionSubview(messageView(for: skinStatus, symbolName: "info.circle"), to: skinSection)
-        addSectionSubview(messageView(for: smokeStatus, symbolName: "wind"), to: skinSection)
         addRootSubview(skinSection, to: root)
 
         let sensitivitySection = section(
@@ -4276,12 +3113,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         addSectionSubview(sliderRow(title: "滚轮灵敏度", slider: scrollSpeedSlider, valueLabel: scrollSpeedValueLabel), to: sensitivitySection)
 
         addSectionSubview(buttonBar([
-            makeButton(title: "恢复默认", symbolName: "arrow.counterclockwise", action: #selector(restoreDefaults)),
-            makeButton(title: "应用设置", symbolName: "checkmark.circle", action: #selector(applyRecommendedSettings), emphasis: .primary)
+            makeButton(title: "应用设置", symbolName: "checkmark.circle", action: #selector(applyRecommendedSettings), emphasis: .primary),
+            makeButton(title: "恢复默认", symbolName: "arrow.counterclockwise", action: #selector(restoreDefaults))
         ]), to: sensitivitySection)
         addRootSubview(sensitivitySection, to: root)
 
-        optionsStatus.font = AppTheme.messageFont
+        optionsStatus.font = .systemFont(ofSize: 12)
         optionsStatus.textColor = .secondaryLabelColor
         optionsStatus.lineBreakMode = .byWordWrapping
         optionsStatus.maximumNumberOfLines = 2
@@ -4290,16 +3127,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         addRootSubview(messageView(for: optionsStatus, symbolName: "info.circle"), to: root)
 
-        let view = AppTheme.scrollContentView(containing: root)
+        let view = AppTheme.contentView(containing: root)
 
         let optionsWindow = makeAppWindow(
             contentRect: NSRect(origin: .zero, size: AppTheme.optionsWindowSize),
             title: "鼠标选项"
         )
-        optionsWindow.delegate = self
         optionsWindow.center()
         optionsWindow.isReleasedWhenClosed = false
-        optionsWindow.minSize = NSSize(width: 980, height: 620)
+        optionsWindow.minSize = NSSize(width: 640, height: 680)
         optionsWindow.contentView = view
         return optionsWindow
     }
@@ -4344,7 +3180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let root = NSStackView()
         root.orientation = .vertical
         root.alignment = .leading
-        root.spacing = 18
+        root.spacing = 16
         root.edgeInsets = AppTheme.rootInsets
         return root
     }
@@ -4369,39 +3205,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let stack = NSStackView()
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 14
+        stack.spacing = 12
         stack.edgeInsets = AppTheme.sectionInsets
         AppTheme.styleCard(stack)
 
         let header = NSStackView()
         header.orientation = .horizontal
         header.alignment = .top
-        header.distribution = .fill
         header.spacing = 10
 
         if let symbolName, let icon = smallSymbolView(systemName: symbolName, accessibilityDescription: title) {
-            header.addArrangedSubview(fixedIconSlot(icon))
+            header.addArrangedSubview(icon)
         }
 
         let copy = NSStackView()
         copy.orientation = .vertical
-        copy.alignment = .leading
-        copy.distribution = .fill
-        copy.spacing = 4
+        copy.alignment = .width
+        copy.spacing = 3
         copy.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        copy.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let label = NSTextField(labelWithString: title)
-        forceLeftAlignedText(label)
-        label.font = AppTheme.sectionTitleFont
+        label.font = .systemFont(ofSize: 14, weight: .semibold)
         label.textColor = .labelColor
-        label.setContentHuggingPriority(.defaultLow, for: .horizontal)
         copy.addArrangedSubview(label)
 
         if let subtitle {
             let subtitleLabel = NSTextField(labelWithString: subtitle)
-            forceLeftAlignedText(subtitleLabel)
-            subtitleLabel.font = AppTheme.sectionSubtitleFont
+            subtitleLabel.font = .systemFont(ofSize: 12)
             subtitleLabel.textColor = .secondaryLabelColor
             subtitleLabel.lineBreakMode = .byWordWrapping
             subtitleLabel.maximumNumberOfLines = 2
@@ -4418,8 +3248,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let container = NSStackView()
         container.orientation = .horizontal
         container.alignment = .top
-        container.spacing = 10
-        container.edgeInsets = NSEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
+        container.spacing = 8
+        container.edgeInsets = NSEdgeInsets(top: 9, left: 12, bottom: 9, right: 12)
         AppTheme.styleCard(
             container,
             backgroundColor: AppTheme.messageBackgroundColor,
@@ -4434,49 +3264,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return container
     }
 
-    private func toggleRow(title: String, detail: String, toggle: NSSwitch, symbolName: String) -> NSView {
+    private func toggleRow(title: String, detail: String, checkbox: NSButton, symbolName: String) -> NSView {
         let row = NSStackView()
         row.orientation = .horizontal
-        row.distribution = .fill
         AppTheme.styleControlRow(row)
 
         if let icon = smallSymbolView(systemName: symbolName, accessibilityDescription: title) {
-            row.addArrangedSubview(fixedIconSlot(icon))
+            row.addArrangedSubview(icon)
         }
 
         let copy = NSStackView()
         copy.orientation = .vertical
-        copy.alignment = .leading
-        copy.distribution = .fill
-        copy.spacing = 3
-        copy.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        copy.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-
+        copy.spacing = 2
         let titleLabel = NSTextField(labelWithString: title)
-        forceLeftAlignedText(titleLabel)
-        titleLabel.font = AppTheme.rowTitleFont
+        titleLabel.font = .systemFont(ofSize: 13, weight: .medium)
         titleLabel.textColor = .labelColor
-        titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
-
         let detailLabel = NSTextField(labelWithString: detail)
-        forceLeftAlignedText(detailLabel)
-        detailLabel.font = AppTheme.rowDetailFont
+        detailLabel.font = .systemFont(ofSize: 12)
         detailLabel.textColor = .secondaryLabelColor
         detailLabel.lineBreakMode = .byWordWrapping
         detailLabel.maximumNumberOfLines = 2
-        detailLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
-
         copy.addArrangedSubview(titleLabel)
         copy.addArrangedSubview(detailLabel)
 
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        toggle.setAccessibilityLabel(title)
-        toggle.setContentCompressionResistancePriority(.required, for: .horizontal)
+        checkbox.title = ""
+        checkbox.setAccessibilityLabel(title)
+        checkbox.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         row.addArrangedSubview(copy)
         row.addArrangedSubview(spacer)
-        row.addArrangedSubview(toggle)
+        row.addArrangedSubview(checkbox)
         return row
     }
 
@@ -4491,34 +3310,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     ) -> NSView {
         let row = NSStackView()
         row.orientation = .horizontal
-        row.distribution = .fill
         AppTheme.styleControlRow(row)
 
         if let icon = smallSymbolView(systemName: symbolName, accessibilityDescription: title) {
-            row.addArrangedSubview(fixedIconSlot(icon))
+            row.addArrangedSubview(icon)
         }
 
         let copy = NSStackView()
         copy.orientation = .vertical
-        copy.alignment = .leading
-        copy.distribution = .fill
-        copy.spacing = 3
+        copy.alignment = .width
+        copy.spacing = 2
         copy.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        copy.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let titleLabel = NSTextField(labelWithString: title)
-        forceLeftAlignedText(titleLabel)
-        titleLabel.font = AppTheme.rowTitleFont
+        titleLabel.font = .systemFont(ofSize: 13, weight: .medium)
         titleLabel.textColor = .labelColor
-        titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
         let detailLabel = NSTextField(labelWithString: detail)
-        forceLeftAlignedText(detailLabel)
-        detailLabel.font = AppTheme.rowDetailFont
+        detailLabel.font = .systemFont(ofSize: 12)
         detailLabel.textColor = .secondaryLabelColor
         detailLabel.lineBreakMode = .byWordWrapping
         detailLabel.maximumNumberOfLines = 2
-        detailLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
         copy.addArrangedSubview(titleLabel)
         copy.addArrangedSubview(detailLabel)
@@ -4541,10 +3353,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let row = NSStackView()
         row.orientation = .horizontal
         row.alignment = .centerY
-        row.distribution = .fill
-        row.spacing = 12
-        row.edgeInsets = NSEdgeInsets(top: 2, left: 0, bottom: 0, right: 0)
-        row.heightAnchor.constraint(greaterThanOrEqualToConstant: 40).isActive = true
+        row.spacing = 10
+        row.heightAnchor.constraint(greaterThanOrEqualToConstant: 34).isActive = true
 
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -4557,276 +3367,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return row
     }
 
-    private func builtInSkinLibraryRow() -> NSView {
+    private func skinUploadRow() -> NSView {
         let row = NSStackView()
         row.orientation = .horizontal
+        row.spacing = 10
         row.alignment = .centerY
-        row.distribution = .fill
-        AppTheme.styleControlRow(row)
-
-        if let icon = smallSymbolView(systemName: "rectangle.stack", accessibilityDescription: "鼠标皮肤") {
-            row.addArrangedSubview(fixedIconSlot(icon))
-        }
-
-        let copy = NSStackView()
-        copy.orientation = .vertical
-        copy.alignment = .leading
-        copy.spacing = 3
-        copy.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        copy.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-
-        let titleLabel = NSTextField(labelWithString: "鼠标皮肤")
-        forceLeftAlignedText(titleLabel)
-        titleLabel.font = AppTheme.rowTitleFont
-        titleLabel.textColor = .labelColor
-
-        let detailLabel = NSTextField(labelWithString: "选择应用自带皮肤；下方仍可上传各状态的自定义图片。")
-        forceLeftAlignedText(detailLabel)
-        detailLabel.font = AppTheme.rowDetailFont
-        detailLabel.textColor = .secondaryLabelColor
-        detailLabel.lineBreakMode = .byWordWrapping
-        detailLabel.maximumNumberOfLines = 2
-
-        copy.addArrangedSubview(titleLabel)
-        copy.addArrangedSubview(detailLabel)
-        row.addArrangedSubview(copy)
-
-        let presetStrip = NSStackView()
-        presetStrip.orientation = .horizontal
-        presetStrip.alignment = .centerY
-        presetStrip.spacing = 10
-        presetStrip.setContentCompressionResistancePriority(.required, for: .horizontal)
-
-        customSkinPresetCard = nil
-        customSkinPresetImageView = nil
-        builtInSkinPresetCards.removeAll()
-        presetStrip.addArrangedSubview(customSkinPresetCardView())
-        for (index, preset) in BuiltInCursorSkinLibrary.presets.enumerated() {
-            presetStrip.addArrangedSubview(builtInSkinPresetCard(for: preset, index: index))
-        }
-
-        row.addArrangedSubview(presetStrip)
-        updateBuiltInSkinPresetSelection()
-        return row
-    }
-
-    private func customSkinPresetCardView() -> NSView {
-        let card = NSStackView()
-        card.orientation = .horizontal
-        card.alignment = .centerY
-        card.spacing = 10
-        card.edgeInsets = NSEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
-        card.widthAnchor.constraint(greaterThanOrEqualToConstant: 190).isActive = true
-        AppTheme.styleCard(
-            card,
-            backgroundColor: AppTheme.raisedBackgroundColor,
-            borderColor: AppTheme.borderColor,
-            cornerRadius: AppTheme.compactCornerRadius
-        )
-
-        let imageView = NSImageView()
-        imageView.image = cursorSkinOverlay.customCursorImage(for: .normal)
-            ?? NSImage(systemSymbolName: "cursorarrow", accessibilityDescription: "自定义皮肤")
-        imageView.imageScaling = .scaleProportionallyUpOrDown
-        imageView.contentTintColor = .secondaryLabelColor
-        imageView.wantsLayer = true
-        imageView.layer?.backgroundColor = AppTheme.subtleBackgroundColor.cgColor
-        imageView.layer?.borderColor = NSColor.separatorColor.cgColor
-        imageView.layer?.borderWidth = 1
-        imageView.layer?.cornerCurve = .continuous
-        imageView.layer?.cornerRadius = 8
-        imageView.widthAnchor.constraint(equalToConstant: 52).isActive = true
-        imageView.heightAnchor.constraint(equalToConstant: 52).isActive = true
-        card.addArrangedSubview(imageView)
-
-        let textStack = NSStackView()
-        textStack.orientation = .vertical
-        textStack.alignment = .leading
-        textStack.spacing = 2
-        textStack.setContentHuggingPriority(.defaultLow, for: .horizontal)
-
-        let titleLabel = NSTextField(labelWithString: "自定义皮肤")
-        forceLeftAlignedText(titleLabel)
-        titleLabel.font = AppTheme.rowTitleFont
-        titleLabel.textColor = .labelColor
-        titleLabel.lineBreakMode = .byTruncatingTail
-
-        let subtitleLabel = NSTextField(labelWithString: "使用已上传图片")
-        forceLeftAlignedText(subtitleLabel)
-        subtitleLabel.font = AppTheme.rowDetailFont
-        subtitleLabel.textColor = .secondaryLabelColor
-        subtitleLabel.lineBreakMode = .byTruncatingTail
-
-        let button = makeButton(
-            title: "应用",
-            symbolName: "cursorarrow",
-            action: #selector(applyCustomCursorSkinFromButton),
-            emphasis: .secondary
-        )
-        button.toolTip = "切换到自定义皮肤"
-
-        textStack.addArrangedSubview(titleLabel)
-        textStack.addArrangedSubview(subtitleLabel)
-        textStack.addArrangedSubview(button)
-        card.addArrangedSubview(textStack)
-
-        customSkinPresetCard = card
-        customSkinPresetImageView = imageView
-        return card
-    }
-
-    private func builtInSkinPresetCard(for preset: BuiltInCursorSkinPreset, index: Int) -> NSView {
-        let card = NSStackView()
-        card.orientation = .horizontal
-        card.alignment = .centerY
-        card.spacing = 10
-        card.edgeInsets = NSEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
-        card.widthAnchor.constraint(greaterThanOrEqualToConstant: 190).isActive = true
-        AppTheme.styleCard(
-            card,
-            backgroundColor: AppTheme.raisedBackgroundColor,
-            borderColor: AppTheme.borderColor,
-            cornerRadius: AppTheme.compactCornerRadius
-        )
-
-        let imageView = NSImageView()
-        imageView.image = builtInSkinImage(for: preset, resourcePath: \.cursorImageResourcePath)
-            ?? NSImage(systemSymbolName: "cursorarrow", accessibilityDescription: preset.title)
-        imageView.imageScaling = .scaleProportionallyUpOrDown
-        imageView.wantsLayer = true
-        imageView.layer?.backgroundColor = AppTheme.subtleBackgroundColor.cgColor
-        imageView.layer?.borderColor = NSColor.separatorColor.cgColor
-        imageView.layer?.borderWidth = 1
-        imageView.layer?.cornerCurve = .continuous
-        imageView.layer?.cornerRadius = 8
-        imageView.widthAnchor.constraint(equalToConstant: 52).isActive = true
-        imageView.heightAnchor.constraint(equalToConstant: 52).isActive = true
-        card.addArrangedSubview(imageView)
-
-        let textStack = NSStackView()
-        textStack.orientation = .vertical
-        textStack.alignment = .leading
-        textStack.spacing = 2
-        textStack.setContentHuggingPriority(.defaultLow, for: .horizontal)
-
-        let titleLabel = NSTextField(labelWithString: preset.title)
-        forceLeftAlignedText(titleLabel)
-        titleLabel.font = AppTheme.rowTitleFont
-        titleLabel.textColor = .labelColor
-        titleLabel.lineBreakMode = .byTruncatingTail
-
-        let subtitleLabel = NSTextField(labelWithString: preset.subtitle)
-        forceLeftAlignedText(subtitleLabel)
-        subtitleLabel.font = AppTheme.rowDetailFont
-        subtitleLabel.textColor = .secondaryLabelColor
-        subtitleLabel.lineBreakMode = .byTruncatingTail
-
-        let button = makeButton(
-            title: "应用",
-            symbolName: "checkmark.circle",
-            action: #selector(applyBuiltInCursorSkinFromButton),
-            emphasis: .primary
-        )
-        button.tag = index
-        button.toolTip = "应用\(preset.title)"
-
-        textStack.addArrangedSubview(titleLabel)
-        textStack.addArrangedSubview(subtitleLabel)
-        textStack.addArrangedSubview(button)
-        card.addArrangedSubview(textStack)
-
-        builtInSkinPresetCards[preset.id] = card
-        return card
-    }
-
-    private func effectPreviewRow() -> NSView {
-        let row = NSStackView()
-        row.orientation = .horizontal
-        row.distribution = .fill
-        AppTheme.styleControlRow(row)
-
-        if let icon = smallSymbolView(systemName: "sparkles.rectangle.stack", accessibilityDescription: "效果预览") {
-            row.addArrangedSubview(fixedIconSlot(icon))
-        }
-
-        let copy = NSStackView()
-        copy.orientation = .vertical
-        copy.alignment = .leading
-        copy.spacing = 3
-        copy.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        copy.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-
-        let titleLabel = NSTextField(labelWithString: "效果预览")
-        forceLeftAlignedText(titleLabel)
-        titleLabel.font = AppTheme.rowTitleFont
-        titleLabel.textColor = .labelColor
-
-        let detailLabel = NSTextField(labelWithString: "预览当前鼠标皮肤、残影和尾焰图片效果。")
-        forceLeftAlignedText(detailLabel)
-        detailLabel.font = AppTheme.rowDetailFont
-        detailLabel.textColor = .secondaryLabelColor
-        detailLabel.lineBreakMode = .byWordWrapping
-        detailLabel.maximumNumberOfLines = 2
-
-        copy.addArrangedSubview(titleLabel)
-        copy.addArrangedSubview(detailLabel)
-
-        effectPreviewImageView.imageScaling = .scaleProportionallyUpOrDown
-        effectPreviewImageView.wantsLayer = true
-        effectPreviewImageView.layer?.backgroundColor = AppTheme.subtleBackgroundColor.cgColor
-        effectPreviewImageView.layer?.borderColor = AppTheme.borderColor.cgColor
-        effectPreviewImageView.layer?.borderWidth = 1
-        effectPreviewImageView.layer?.cornerCurve = .continuous
-        effectPreviewImageView.layer?.cornerRadius = 10
-        effectPreviewImageView.widthAnchor.constraint(equalToConstant: 360).isActive = true
-        effectPreviewImageView.heightAnchor.constraint(equalToConstant: 144).isActive = true
-
-        row.addArrangedSubview(copy)
-        row.addArrangedSubview(effectPreviewImageView)
-        updateEffectPreview()
+        row.distribution = .fillEqually
+        row.addArrangedSubview(makeButton(title: "上传正常", symbolName: "cursorarrow", action: #selector(selectNormalCursorSkinImage)))
+        row.addArrangedSubview(makeButton(title: "上传加载", symbolName: "hourglass", action: #selector(selectLoadingCursorSkinImage)))
+        row.addArrangedSubview(makeButton(title: "上传忙碌", symbolName: "timer", action: #selector(selectBusyCursorSkinImage)))
         return row
     }
 
     private func skinPreviewRow() -> NSView {
-        let grid = NSStackView()
-        grid.orientation = .vertical
-        grid.spacing = 12
-        grid.alignment = .width
+        let row = NSStackView()
+        row.orientation = .horizontal
+        row.spacing = 14
+        row.alignment = .centerY
+        row.distribution = .fillEqually
 
-        for roles in roleRows(maxColumns: 4) {
-            let row = NSStackView()
-            row.orientation = .horizontal
-            row.spacing = 12
-            row.alignment = .top
-            row.distribution = .fillEqually
-
-            for role in roles {
-                row.addArrangedSubview(skinPreviewCell(for: role))
-            }
-
-            grid.addArrangedSubview(row)
+        for role in CursorSkinRole.allCases {
+            row.addArrangedSubview(skinPreviewCell(for: role))
         }
 
         updateSkinPreview()
-        return grid
-    }
-
-    private func roleRows(maxColumns: Int) -> [[CursorSkinRole]] {
-        let roles = CursorSkinRole.allCases
-        return stride(from: 0, to: roles.count, by: maxColumns).map { startIndex in
-            Array(roles[startIndex..<min(startIndex + maxColumns, roles.count)])
-        }
+        return row
     }
 
     private func skinPreviewCell(for role: CursorSkinRole) -> NSView {
         let stack = NSStackView()
         stack.orientation = .vertical
-        stack.spacing = 10
+        stack.spacing = 8
         stack.alignment = .centerX
-        stack.distribution = .fill
-        stack.edgeInsets = NSEdgeInsets(top: 16, left: 14, bottom: 14, right: 14)
-        stack.widthAnchor.constraint(greaterThanOrEqualToConstant: AppTheme.skinRoleCardWidth).isActive = true
-        stack.heightAnchor.constraint(equalToConstant: AppTheme.skinRoleCardHeight).isActive = true
+        stack.edgeInsets = NSEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
         AppTheme.styleCard(
             stack,
             backgroundColor: AppTheme.raisedBackgroundColor,
@@ -4842,20 +3415,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         imageView.layer?.borderWidth = 1
         imageView.layer?.cornerCurve = .continuous
         imageView.layer?.cornerRadius = 8
-        imageView.widthAnchor.constraint(equalToConstant: 68).isActive = true
-        imageView.heightAnchor.constraint(equalToConstant: 68).isActive = true
-        imageView.setContentCompressionResistancePriority(.required, for: .vertical)
+        imageView.widthAnchor.constraint(equalToConstant: 58).isActive = true
+        imageView.heightAnchor.constraint(equalToConstant: 58).isActive = true
 
         let label = NSTextField(labelWithString: role.title)
-        label.font = AppTheme.rowDetailFont
+        label.font = .systemFont(ofSize: 12, weight: .medium)
         label.textColor = .secondaryLabelColor
         label.alignment = .center
-        label.cell?.alignment = .center
         label.lineBreakMode = .byTruncatingTail
-        label.maximumNumberOfLines = 1
-
-        let button = skinRoleButton(for: role)
-        button.tag = CursorSkinRole.allCases.firstIndex(of: role) ?? 0
 
         skinPreviewImageViews[role] = imageView
         skinPreviewLabels[role] = label
@@ -4863,29 +3430,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         stack.addArrangedSubview(imageView)
         stack.addArrangedSubview(label)
-        stack.addArrangedSubview(button)
-        label.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -28).isActive = true
         return stack
-    }
-
-    private func skinRoleButton(for role: CursorSkinRole) -> NSButton {
-        let button = makeButton(
-            title: "上传",
-            symbolName: nil,
-            action: #selector(selectCursorSkinImageFromButton)
-        )
-        configureButton(
-            button,
-            title: "上传",
-            symbolName: nil,
-            emphasis: .secondary
-        )
-        button.controlSize = .regular
-        button.toolTip = role.uploadTitle
-        button.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        button.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
-        button.widthAnchor.constraint(equalToConstant: AppTheme.skinRoleButtonWidth).isActive = true
-        return button
     }
 
     private func statusRow(
@@ -4898,17 +3443,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     ) -> NSView {
         let row = NSStackView()
         row.orientation = .horizontal
-        row.distribution = .fill
         AppTheme.styleControlRow(row)
 
         let label = NSTextField(labelWithString: title)
-        forceLeftAlignedText(label)
-        label.font = AppTheme.rowTitleFont
+        label.font = .systemFont(ofSize: 13, weight: .medium)
         label.textColor = .secondaryLabelColor
         label.widthAnchor.constraint(equalToConstant: AppTheme.labelColumnWidth).isActive = true
 
-        statusLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 82).isActive = true
-        statusLabel.heightAnchor.constraint(equalToConstant: AppTheme.statusPillHeight).isActive = true
+        statusLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 74).isActive = true
+        statusLabel.heightAnchor.constraint(equalToConstant: 24).isActive = true
         statusLabel.lineBreakMode = .byTruncatingTail
         AppTheme.stylePill(
             statusLabel,
@@ -4929,16 +3472,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func sliderRow(title: String, slider: NSSlider, valueLabel: NSTextField? = nil) -> NSView {
         let row = NSStackView()
         row.orientation = .horizontal
-        row.distribution = .fill
         AppTheme.styleControlRow(row)
 
         let label = NSTextField(labelWithString: title)
-        forceLeftAlignedText(label)
-        label.font = AppTheme.rowTitleFont
+        label.font = .systemFont(ofSize: 13, weight: .medium)
         label.textColor = .secondaryLabelColor
         label.widthAnchor.constraint(equalToConstant: AppTheme.labelColumnWidth).isActive = true
 
-        slider.controlSize = .regular
+        slider.controlSize = .small
         slider.widthAnchor.constraint(greaterThanOrEqualToConstant: valueLabel == nil ? 300 : 230).isActive = true
         slider.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
@@ -4987,8 +3528,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             cornerRadius: 12
         )
         NSLayoutConstraint.activate([
-            container.widthAnchor.constraint(equalToConstant: 48),
-            container.heightAnchor.constraint(equalToConstant: 48)
+            container.widthAnchor.constraint(equalToConstant: 44),
+            container.heightAnchor.constraint(equalToConstant: 44)
         ])
 
         if let image = NSImage(systemSymbolName: systemName, accessibilityDescription: fallback) {
@@ -4998,15 +3539,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             container.addSubview(imageView)
             imageView.translatesAutoresizingMaskIntoConstraints = false
             NSLayoutConstraint.activate([
-                imageView.widthAnchor.constraint(equalToConstant: 26),
-                imageView.heightAnchor.constraint(equalToConstant: 26),
+                imageView.widthAnchor.constraint(equalToConstant: 24),
+                imageView.heightAnchor.constraint(equalToConstant: 24),
                 imageView.centerXAnchor.constraint(equalTo: container.centerXAnchor),
                 imageView.centerYAnchor.constraint(equalTo: container.centerYAnchor)
             ])
         } else {
             let label = NSTextField(labelWithString: fallback)
             label.alignment = .center
-            label.font = .systemFont(ofSize: 15, weight: .bold)
+            label.font = .systemFont(ofSize: 14, weight: .bold)
             label.textColor = .controlAccentColor
             container.addSubview(label)
             label.translatesAutoresizingMaskIntoConstraints = false
@@ -5035,250 +3576,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func openMouseOptions() {
-        showDetail("正在打开鼠标选项...")
         if mouseOptionsWindow == nil {
             mouseOptionsWindow = buildMouseOptionsWindow()
         }
 
-        mouseTrailSwitch.state = cursorTrailOverlay.isEnabled ? .on : .off
-        cursorAssistSwitch.state = cursorAssistOverlay.isEnabled ? .on : .off
-        cursorSkinSwitch.state = cursorSkinOverlay.isEnabled ? .on : .off
-        cursorSmokeSwitch.state = cursorSmokeOverlay.isEnabled ? .on : .off
-        cursorSmokeIdleSwitch.state = cursorSmokeOverlay.emitsWhenIdle ? .on : .off
+        mouseTrailCheckbox.state = cursorTrailOverlay.isEnabled ? .on : .off
+        cursorSkinCheckbox.state = cursorSkinOverlay.isEnabled ? .on : .off
         updateSliderValueLabels()
         updateSkinStatus()
-        updateSmokeStatus()
         mouseOptionsWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        showDetail("鼠标选项已打开。")
-    }
-
-    @objc private func closeMouseOptions() {
-        mouseOptionsWindow?.orderOut(nil)
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        showDetail("已返回主页面。")
-    }
-
-    private func restoreSavedSettings() {
-        isRestoringSavedSettings = true
-        defer {
-            isRestoringSavedSettings = false
-        }
-
-        do {
-            guard let archive = try settingsStore.load() else {
-                return
-            }
-
-            activeBuiltInSkinPresetID = nil
-            let savedBuiltInPreset = BuiltInCursorSkinLibrary.presets.first {
-                $0.id == archive.activeBuiltInCursorSkinPresetID
-            }
-            let shouldRestoreBuiltInPreset = savedBuiltInPreset != nil
-            mouseSpeedSlider.doubleValue = clamped(archive.mouseSpeed, for: mouseSpeedSlider)
-            scrollSpeedSlider.doubleValue = clamped(archive.scrollSpeed, for: scrollSpeedSlider)
-            scrollGainSlider.doubleValue = clamped(archive.scrollGain, for: scrollGainSlider)
-            skinSizeSlider.doubleValue = clamped(archive.skinSize, for: skinSizeSlider)
-            trailInitialOpacitySlider.doubleValue = clamped(archive.trailInitialOpacity, for: trailInitialOpacitySlider)
-            trailFadeRateSlider.doubleValue = clamped(archive.trailFadeRate, for: trailFadeRateSlider)
-            smokeInitialOpacitySlider.doubleValue = clamped(archive.smokeInitialOpacity, for: smokeInitialOpacitySlider)
-            smokeFadeRateSlider.doubleValue = clamped(archive.smokeFadeRate, for: smokeFadeRateSlider)
-            naturalScrollSwitch.state = controlState(archive.naturalScrollEnabled)
-            mouseTrailSwitch.state = controlState(archive.mouseTrailEnabled)
-            cursorAssistSwitch.state = controlState(archive.cursorAssistEnabled)
-            cursorSkinSwitch.state = controlState(archive.cursorSkinEnabled)
-            cursorSmokeSwitch.state = controlState(archive.cursorSmokeEnabled)
-            cursorSmokeIdleSwitch.state = controlState(archive.cursorSmokeIdleEnabled)
-            scrollBoostEnabled = archive.scrollBoostEnabled
-
-            cursorSkinOverlay.displaySize = CGFloat(skinSizeSlider.doubleValue)
-            cursorSkinOverlay.replaceImages(cursorSkinImages(from: archive))
-            syncCursorTrailStyle()
-            syncCursorSmokeStyle()
-            syncEffectOpacitySettings()
-
-            if archive.mouseTrailEnabled {
-                cursorTrailOverlay.start()
-            } else {
-                cursorTrailOverlay.stop()
-            }
-
-            if archive.cursorAssistEnabled {
-                cursorAssistOverlay.start()
-            } else {
-                cursorAssistOverlay.stop()
-            }
-
-            if archive.cursorSkinEnabled, cursorSkinOverlay.hasImage {
-                do {
-                    try cursorSkinOverlay.start()
-                } catch {
-                    cursorSkinSwitch.state = .off
-                    showDetail("读取上次鼠标皮肤失败：\(error.localizedDescription)")
-                    showOptionsDetail("读取上次鼠标皮肤失败。")
-                }
-            } else {
-                cursorSkinOverlay.stop()
-                cursorSkinSwitch.state = .off
-                if archive.cursorSkinEnabled, shouldRestoreBuiltInPreset {
-                    cursorSkinSwitch.state = .on
-                }
-            }
-
-            syncCursorTrailStyle()
-            syncEffectOpacitySettings()
-
-            let smokeImage = archive.cursorSmokeImageData.flatMap { NSImage(data: $0) }
-            cursorSmokeOverlay.emitsWhenIdle = archive.cursorSmokeIdleEnabled
-            cursorSmokeOverlay.replaceConfiguration(
-                image: smokeImage,
-                emitterPoint: archive.cursorSmokeEmitterPoint
-            )
-            if archive.cursorSmokeEnabled, smokeImage != nil, archive.cursorSmokeEmitterPoint != nil {
-                do {
-                    try cursorSmokeOverlay.start()
-                    cursorSmokeSwitch.state = .on
-                } catch {
-                    cursorSmokeSwitch.state = .off
-                    showDetail("读取上次尾焰失败：\(error.localizedDescription)")
-                    showOptionsDetail("读取上次尾焰失败。")
-                }
-            } else {
-                cursorSmokeOverlay.stop()
-                cursorSmokeSwitch.state = .off
-                if archive.cursorSmokeEnabled, shouldRestoreBuiltInPreset {
-                    cursorSmokeSwitch.state = .on
-                } else if archive.cursorSmokeEnabled {
-                    showOptionsDetail("读取上次尾焰失败，请重新上传尾焰图片。")
-                }
-            }
-
-            if archive.cursorSkinEnabled,
-               archive.cursorSmokeEnabled,
-               let savedBuiltInPreset {
-                applyBuiltInCursorSkin(savedBuiltInPreset, shouldSave: false)
-            }
-
-            syncCursorSmokeStyle()
-            updateSliderValueLabels()
-            updateRealtimeGainsFromSliders()
-            restoreRealtimeOptimizerIfNeeded()
-            updateSkinStatus(prefix: "已读取上次保存的设置")
-            updateSmokeStatus(prefix: "已读取上次保存的设置")
-        } catch {
-            showDetail("读取上次保存设置失败：\(error.localizedDescription)")
-            showOptionsDetail("读取上次保存设置失败。")
-        }
-    }
-
-    private func restoreRealtimeOptimizerIfNeeded() {
-        guard shouldRunRealtimeOptimizer else {
-            stopRealtimeOptimizerIfNoLiveChanges()
-            return
-        }
-
-        guard PermissionCenter.hasAccessibility, PermissionCenter.hasInputMonitoring else {
-            pendingRealtimeStart = true
-            return
-        }
-
-        do {
-            try eventOptimizer.start()
-        } catch {
-            showDetail("读取上次实时增强设置失败：\(error.localizedDescription)")
-            showOptionsDetail("读取上次实时增强设置失败。")
-        }
-    }
-
-    private func saveCurrentSettings() {
-        guard !isRestoringSavedSettings else {
-            return
-        }
-
-        do {
-            try settingsStore.save(currentSettingsArchive())
-            lastSettingsSaveErrorDescription = nil
-        } catch {
-            let description = error.localizedDescription
-            guard description != lastSettingsSaveErrorDescription else {
-                return
-            }
-
-            lastSettingsSaveErrorDescription = description
-            showDetail("保存设置失败：\(description)")
-            showOptionsDetail("保存设置失败。")
-        }
-    }
-
-    private func currentSettingsArchive() -> AppSettingsArchive {
-        AppSettingsArchive(
-            mouseSpeed: mouseSpeedSlider.doubleValue,
-            scrollSpeed: scrollSpeedSlider.doubleValue,
-            scrollGain: scrollGainSlider.doubleValue,
-            skinSize: skinSizeSlider.doubleValue,
-            naturalScrollEnabled: naturalScrollSwitch.state == .on,
-            mouseTrailEnabled: cursorTrailOverlay.isEnabled,
-            cursorSkinEnabled: cursorSkinOverlay.isEnabled,
-            activeBuiltInCursorSkinPresetID: activeBuiltInSkinPresetID,
-            scrollBoostEnabled: scrollBoostEnabled,
-            cursorSkinImageDataByRole: cursorSkinImageDataByRole(),
-            cursorSmokeEnabled: cursorSmokeOverlay.isEnabled,
-            cursorSmokeImageData: cursorSmokeImageData(),
-            cursorSmokeEmitterPoint: cursorSmokeOverlay.originalEmitterPoint,
-            cursorSmokeIdleEnabled: cursorSmokeOverlay.emitsWhenIdle,
-            cursorAssistEnabled: cursorAssistOverlay.isEnabled,
-            trailInitialOpacity: trailInitialOpacitySlider.doubleValue,
-            trailFadeRate: trailFadeRateSlider.doubleValue,
-            smokeInitialOpacity: smokeInitialOpacitySlider.doubleValue,
-            smokeFadeRate: smokeFadeRateSlider.doubleValue
-        )
-    }
-
-    private func cursorSkinImageDataByRole() -> [String: Data] {
-        cursorSkinOverlay.originalImagesByRole.reduce(into: [:]) { result, entry in
-            guard let data = Self.pngData(from: entry.value) else {
-                return
-            }
-
-            result[entry.key.rawValue] = data
-        }
-    }
-
-    private func cursorSkinImages(from archive: AppSettingsArchive) -> [CursorSkinRole: NSImage] {
-        CursorSkinRole.allCases.reduce(into: [:]) { result, role in
-            guard let data = archive.cursorSkinImageDataByRole[role.rawValue],
-                  let image = NSImage(data: data) else {
-                return
-            }
-
-            result[role] = image
-        }
-    }
-
-    private func cursorSmokeImageData() -> Data? {
-        guard let image = cursorSmokeOverlay.originalSmokeImage else {
-            return nil
-        }
-
-        return Self.pngData(from: image)
-    }
-
-    private static func pngData(from image: NSImage) -> Data? {
-        guard let tiffData = image.tiffRepresentation,
-              let bitmap = NSBitmapImageRep(data: tiffData) else {
-            return nil
-        }
-
-        return bitmap.representation(using: .png, properties: [:])
-    }
-
-    private func clamped(_ value: Double, for slider: NSSlider) -> Double {
-        min(max(value, slider.minValue), slider.maxValue)
-    }
-
-    private func controlState(_ isOn: Bool) -> NSControl.StateValue {
-        isOn ? .on : .off
     }
 
     private func skinSummary() -> String {
@@ -5299,13 +3606,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func updateSkinPreview() {
-        updateBuiltInSkinPresetSelection()
-
         for role in CursorSkinRole.allCases {
-            let roleImage = cursorSkinOverlay.customCursorImage(for: role)
-            let isCurrent = activeBuiltInSkinPresetID == nil
-                && cursorSkinOverlay.isEnabled
-                && cursorSkinOverlay.currentSkinRole == role
+            let roleImage = cursorSkinOverlay.cursorImage(for: role)
+            let isCurrent = cursorSkinOverlay.isEnabled && cursorSkinOverlay.currentSkinRole == role
             let hasImage = roleImage != nil
 
             skinPreviewImageViews[role]?.image = roleImage
@@ -5331,113 +3634,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 label.textColor = .secondaryLabelColor
             }
         }
-        updateEffectPreview()
-    }
-
-    private func updateBuiltInSkinPresetSelection() {
-        let isCustomActive = activeBuiltInSkinPresetID == nil
-        customSkinPresetCard?.layer?.backgroundColor = (
-            isCustomActive ? AppTheme.accentBackgroundColor : AppTheme.raisedBackgroundColor
-        ).cgColor
-        customSkinPresetCard?.layer?.borderColor = (
-            isCustomActive ? NSColor.controlAccentColor : AppTheme.borderColor
-        ).cgColor
-        customSkinPresetCard?.layer?.borderWidth = isCustomActive ? 1.5 : 1
-        customSkinPresetImageView?.image = cursorSkinOverlay.customCursorImage(for: .normal)
-            ?? NSImage(systemSymbolName: "cursorarrow", accessibilityDescription: "自定义皮肤")
-
-        for preset in BuiltInCursorSkinLibrary.presets {
-            let isActive = activeBuiltInSkinPresetID == preset.id
-                && cursorSkinOverlay.isEnabled
-                && cursorSmokeOverlay.isEnabled
-            builtInSkinPresetCards[preset.id]?.layer?.backgroundColor = (
-                isActive ? AppTheme.accentBackgroundColor : AppTheme.raisedBackgroundColor
-            ).cgColor
-            builtInSkinPresetCards[preset.id]?.layer?.borderColor = (
-                isActive ? NSColor.controlAccentColor : AppTheme.borderColor
-            ).cgColor
-            builtInSkinPresetCards[preset.id]?.layer?.borderWidth = isActive ? 1.5 : 1
-        }
-    }
-
-    private func updateEffectPreview() {
-        effectPreviewImageView.image = makeEffectPreviewImage()
-    }
-
-    private func makeEffectPreviewImage() -> NSImage {
-        let size = NSSize(width: 360, height: 144)
-        let image = NSImage(size: size)
-        image.lockFocus()
-
-        NSColor.clear.setFill()
-        NSRect(origin: .zero, size: size).fill()
-
-        let cursorImage = currentCursorPreviewImage()
-        let cursorSide = CGFloat(52)
-        let cursorRect = NSRect(x: 212, y: 46, width: cursorSide, height: cursorSide)
-        let trailOpacity = CGFloat(trailInitialOpacitySlider.doubleValue)
-        let trailDecay = CGFloat(trailFadeRateSlider.doubleValue)
-        let smokeOpacity = CGFloat(smokeInitialOpacitySlider.doubleValue)
-        let smokeDecay = CGFloat(smokeFadeRateSlider.doubleValue)
-
-        for index in 0..<5 {
-            let progress = CGFloat(index + 1) / 5
-            let opacity = max(0.04, trailOpacity * pow(0.62, progress * trailDecay * 2.2))
-            let offset = CGFloat(index + 1) * 28
-            let rect = cursorRect.offsetBy(dx: -offset, dy: -progress * 18)
-            cursorImage.draw(in: rect, from: .zero, operation: .sourceOver, fraction: opacity)
-        }
-
-        if let smokeImage = cursorSmokeOverlay.currentSmokeImage {
-            let emitter = cursorSmokeOverlay.currentEmitterPoint ?? CursorSmokeEmitterPoint(x: 0.50, y: 0.50)
-            let emitterPoint = CGPoint(
-                x: cursorRect.minX + cursorRect.width * CGFloat(emitter.x),
-                y: cursorRect.maxY - cursorRect.height * CGFloat(emitter.y)
-            )
-
-            for index in 0..<4 {
-                let progress = CGFloat(index) / 3
-                let opacity = max(0.03, smokeOpacity * pow(0.58, progress * smokeDecay * 1.8))
-                let side = CGFloat(34 + index * 8)
-                let rect = NSRect(
-                    x: emitterPoint.x - CGFloat(index + 1) * 22,
-                    y: emitterPoint.y - CGFloat(index + 1) * 12,
-                    width: side,
-                    height: side
-                )
-                smokeImage.draw(in: rect, from: .zero, operation: .sourceOver, fraction: opacity)
-            }
-        }
-
-        cursorImage.draw(in: cursorRect, from: .zero, operation: .sourceOver, fraction: 1)
-
-        let caption = "皮肤 + 残影 + 尾焰"
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: AppTheme.rowDetailFont,
-            .foregroundColor: NSColor.secondaryLabelColor
-        ]
-        caption.draw(at: NSPoint(x: 14, y: 12), withAttributes: attributes)
-
-        image.unlockFocus()
-        return image
-    }
-
-    private func updateSmokeStatus(prefix: String? = nil) {
-        let enabledText = cursorSmokeOverlay.isEnabled ? "已开启" : "未开启"
-        let idleText = cursorSmokeOverlay.emitsWhenIdle ? "静止显示已开启" : "静止显示未开启"
-        let configuredText = cursorSmokeOverlay.hasConfiguration ? "已设置尾焰图片和发出位置" : "未设置尾焰"
-        if let emitterPoint = cursorSmokeOverlay.currentEmitterPoint {
-            let x = Int((emitterPoint.x * 100).rounded())
-            let y = Int((emitterPoint.y * 100).rounded())
-            smokeStatus.stringValue = [prefix, "\(configuredText)，\(enabledText)，\(idleText)，发烟点 \(x)% / \(y)%"]
-                .compactMap { $0 }
-                .joined(separator: "，")
-        } else {
-            smokeStatus.stringValue = [prefix, "\(configuredText)，\(enabledText)，\(idleText)"]
-                .compactMap { $0 }
-                .joined(separator: "，")
-        }
-        updateEffectPreview()
     }
 
     private func syncCursorTrailStyle() {
@@ -5448,64 +3644,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    private func syncCursorSmokeStyle() {
-        cursorSmokeOverlay.cursorDisplaySize = CGFloat(skinSizeSlider.doubleValue)
-    }
-
-    private func syncEffectOpacitySettings() {
-        cursorTrailOverlay.setOpacitySettings(
-            initialOpacity: trailInitialOpacitySlider.doubleValue,
-            fadeRate: trailFadeRateSlider.doubleValue
-        )
-        cursorSmokeOverlay.setOpacitySettings(
-            initialOpacity: smokeInitialOpacitySlider.doubleValue,
-            fadeRate: smokeFadeRateSlider.doubleValue
-        )
-    }
-
-    private func currentCursorPreviewImage() -> NSImage {
-        if cursorSkinOverlay.isEnabled, let image = cursorSkinOverlay.currentCursorImage {
-            return image
-        }
-
-        if let image = cursorSkinOverlay.cursorImage(for: .normal) {
-            return image
-        }
-
-        return (NSCursor.currentSystem ?? NSCursor.current).image
-    }
-
-    private func builtInSkinImage(
-        for preset: BuiltInCursorSkinPreset,
-        resourcePath: KeyPath<BuiltInCursorSkinPreset, String>
-    ) -> NSImage? {
-        let relativePath = preset[keyPath: resourcePath]
-        for baseURL in builtInResourceBaseURLs() {
-            let imageURL = baseURL.appendingPathComponent(relativePath)
-            if let image = NSImage(contentsOf: imageURL) {
-                return image
-            }
-        }
-        return nil
-    }
-
-    private func builtInResourceBaseURLs() -> [URL] {
-        var urls: [URL] = []
-        if let resourceURL = Bundle.main.resourceURL {
-            urls.append(resourceURL)
-        }
-        urls.append(URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources"))
-        return urls
-    }
-
-    @objc private func naturalScrollChanged() {
-        saveCurrentSettings()
-    }
-
     @objc private func toggleMouseTrail() {
-        if mouseTrailSwitch.state == .on {
+        if mouseTrailCheckbox.state == .on {
             syncCursorTrailStyle()
-            syncEffectOpacitySettings()
             cursorTrailOverlay.start()
             showDetail("鼠标残影已开启。")
             showOptionsDetail("鼠标残影已开启。")
@@ -5514,186 +3655,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             showDetail("鼠标残影已关闭。")
             showOptionsDetail("鼠标残影已关闭。")
         }
-        saveCurrentSettings()
-    }
-
-    @objc private func toggleCursorAssist() {
-        if cursorAssistSwitch.state == .on {
-            cursorAssistOverlay.start()
-            showDetail("鼠标辅助已开启。")
-            showOptionsDetail("鼠标辅助已开启，真实点击点会显示小鼠标。")
-        } else {
-            cursorAssistOverlay.stop()
-            showDetail("鼠标辅助已关闭。")
-            showOptionsDetail("鼠标辅助已关闭。")
-        }
-        saveCurrentSettings()
-    }
-
-    @objc private func toggleCursorSmoke() {
-        if cursorSmokeSwitch.state == .on {
-            guard cursorSmokeOverlay.hasConfiguration else {
-                cursorSmokeSwitch.state = .off
-                updateSmokeStatus()
-                showDetail("请先上传尾焰图片并选择发出位置。")
-                showOptionsDetail("请先上传尾焰图片。")
-                saveCurrentSettings()
-                selectCursorSmokeImage()
-                return
-            }
-
-            do {
-                syncCursorSmokeStyle()
-                syncEffectOpacitySettings()
-                try cursorSmokeOverlay.start()
-                cursorSmokeSwitch.state = .on
-                updateSmokeStatus()
-                showDetail("尾焰已开启。")
-                showOptionsDetail("尾焰已开启。")
-                saveCurrentSettings()
-            } catch {
-                cursorSmokeSwitch.state = .off
-                updateSmokeStatus()
-                showDetail("开启尾焰失败：\(error.localizedDescription)")
-                showOptionsDetail("开启尾焰失败：\(error.localizedDescription)")
-                saveCurrentSettings()
-            }
-        } else {
-            let wasBuiltInActive = activeBuiltInSkinPresetID != nil
-            cursorSmokeOverlay.stop()
-            cursorSmokeSwitch.state = .off
-            activeBuiltInSkinPresetID = nil
-            cursorSmokeOverlay.clearPresetConfiguration()
-            cursorSkinOverlay.clearPresetImages()
-            if wasBuiltInActive, cursorSkinOverlay.isEnabled, !cursorSkinOverlay.hasImage {
-                cursorSkinOverlay.stop()
-                cursorSkinSwitch.state = .off
-            } else if wasBuiltInActive, cursorSkinOverlay.isEnabled {
-                try? cursorSkinOverlay.start()
-            }
-            updateSmokeStatus()
-            showDetail("尾焰已关闭。")
-            showOptionsDetail("尾焰已关闭。")
-            saveCurrentSettings()
-        }
-    }
-
-    @objc private func toggleCursorSmokeIdle() {
-        cursorSmokeOverlay.emitsWhenIdle = cursorSmokeIdleSwitch.state == .on
-
-        if cursorSmokeIdleSwitch.state == .on {
-            guard cursorSmokeOverlay.hasConfiguration else {
-                updateSmokeStatus()
-                showDetail("请先设置尾焰，之后静止时也会持续显示。")
-                showOptionsDetail("请先设置尾焰。")
-                saveCurrentSettings()
-                selectCursorSmokeImage()
-                return
-            }
-
-            if !cursorSmokeOverlay.isEnabled {
-                do {
-                    syncCursorSmokeStyle()
-                    syncEffectOpacitySettings()
-                    try cursorSmokeOverlay.start()
-                    cursorSmokeSwitch.state = .on
-                } catch {
-                    cursorSmokeIdleSwitch.state = .off
-                    cursorSmokeOverlay.emitsWhenIdle = false
-                    updateSmokeStatus()
-                    showDetail("开启静止尾焰失败：\(error.localizedDescription)")
-                    showOptionsDetail("开启静止尾焰失败：\(error.localizedDescription)")
-                    saveCurrentSettings()
-                    return
-                }
-            }
-
-            updateSmokeStatus()
-            showDetail("静止显示尾焰已开启。")
-            showOptionsDetail("静止显示尾焰已开启。")
-        } else {
-            updateSmokeStatus()
-            showDetail("静止显示尾焰已关闭。")
-            showOptionsDetail("静止显示尾焰已关闭。")
-        }
-
-        saveCurrentSettings()
-    }
-
-    @objc private func selectCursorSmokeImage() {
-        cursorSmokeUploadID += 1
-        let uploadID = cursorSmokeUploadID
-        smokeStatus.stringValue = "正在选择尾焰图片"
-        showOptionsDetail("正在选择尾焰图片。")
-
-        let panel = NSOpenPanel()
-        panel.title = "选择尾焰图片"
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        panel.allowedContentTypes = [.image]
-
-        guard panel.runModal() == .OK else {
-            updateSmokeStatus()
-            return
-        }
-
-        guard let url = panel.url, let image = NSImage(contentsOf: url) else {
-            updateSmokeStatus()
-            showDetail("无法读取这张尾焰图片，请换一张 PNG 或 JPG。")
-            showOptionsDetail("无法读取尾焰图片。")
-            return
-        }
-
-        var proposedRect = NSRect(origin: .zero, size: image.size)
-        guard image.cgImage(forProposedRect: &proposedRect, context: nil, hints: nil) != nil else {
-            updateSmokeStatus()
-            showDetail("无法读取这张尾焰图片，请换一张 PNG 或 JPG。")
-            showOptionsDetail("无法读取尾焰图片。")
-            return
-        }
-
-        smokeStatus.stringValue = "点击鼠标图片上的发烟位置"
-        showOptionsDetail("请点击鼠标图片上的发烟位置。")
-
-        let placementController = CursorSmokePlacementController(
-            cursorImage: currentCursorPreviewImage(),
-            initialPoint: cursorSmokeOverlay.currentEmitterPoint,
-            applyHandler: { [weak self] emitterPoint in
-                guard let self, uploadID == cursorSmokeUploadID else {
-                    return
-                }
-
-                cursorSmokeUploadID += 1
-                cursorSmokePlacementController = nil
-                applyCursorSmoke(image, emitterPoint: emitterPoint)
-            },
-            cancelHandler: { [weak self] in
-                guard let self, uploadID == cursorSmokeUploadID else {
-                    return
-                }
-
-                cursorSmokeUploadID += 1
-                cursorSmokePlacementController = nil
-                updateSmokeStatus()
-                showOptionsDetail("已取消尾焰设置。")
-            }
-        )
-        cursorSmokePlacementController = placementController
-        placementController.show()
     }
 
     @objc private func selectCursorSkinImage() {
         selectCursorSkinImage(for: .normal)
     }
 
-    @objc private func selectCursorSkinImageFromButton(_ sender: NSButton) {
-        let roles = CursorSkinRole.allCases
-        guard roles.indices.contains(sender.tag) else {
-            selectCursorSkinImage(for: .normal)
-            return
-        }
+    @objc private func selectNormalCursorSkinImage() {
+        selectCursorSkinImage(for: .normal)
+    }
 
-        selectCursorSkinImage(for: roles[sender.tag])
+    @objc private func selectLoadingCursorSkinImage() {
+        selectCursorSkinImage(for: .loading)
+    }
+
+    @objc private func selectBusyCursorSkinImage() {
+        selectCursorSkinImage(for: .busy)
     }
 
     private func selectCursorSkinImage(for role: CursorSkinRole) {
@@ -5702,7 +3679,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let shouldResumeSkinAfterUpload = cursorSkinOverlay.isEnabled
         if shouldResumeSkinAfterUpload {
             cursorSkinOverlay.pauseForModal()
-            cursorSkinSwitch.state = .on
+            cursorSkinCheckbox.state = .on
             updateSkinStatus(prefix: "正在选择\(role.title)皮肤")
         }
 
@@ -5764,24 +3741,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func resumeCursorSkinAfterUploadIfNeeded(_ shouldResume: Bool) {
-        guard shouldResume, cursorSkinOverlay.hasActiveImage else {
+        guard shouldResume, cursorSkinOverlay.hasImage else {
             updateSkinStatus()
             return
         }
 
         cursorSkinOverlay.resumeAfterModal()
-        cursorSkinSwitch.state = .on
+        cursorSkinCheckbox.state = .on
         updateSkinStatus(prefix: "已恢复原皮肤")
         showOptionsDetail("已恢复原皮肤。")
     }
 
     @objc private func toggleCursorSkin() {
-        if cursorSkinSwitch.state == .on {
-            guard cursorSkinOverlay.hasActiveImage else {
-                cursorSkinSwitch.state = .off
+        if cursorSkinCheckbox.state == .on {
+            guard cursorSkinOverlay.hasImage else {
+                cursorSkinCheckbox.state = .off
                 showDetail("请先上传并剪裁一张正常鼠标皮肤图片。")
                 showOptionsDetail("请先上传正常皮肤。")
-                saveCurrentSettings()
                 selectCursorSkinImage()
                 return
             }
@@ -5791,70 +3767,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 syncCursorTrailStyle()
                 showDetail("鼠标皮肤已开启。")
                 showOptionsDetail("鼠标皮肤已开启。")
-                saveCurrentSettings()
             } catch {
-                cursorSkinSwitch.state = .off
+                cursorSkinCheckbox.state = .off
                 syncCursorTrailStyle()
                 showDetail("开启鼠标皮肤失败：\(error.localizedDescription)")
                 showOptionsDetail("开启失败：\(error.localizedDescription)")
-                saveCurrentSettings()
             }
         } else {
-            let wasBuiltInActive = activeBuiltInSkinPresetID != nil
             cursorSkinOverlay.stop()
-            activeBuiltInSkinPresetID = nil
-            cursorSkinOverlay.clearPresetImages()
-            cursorSmokeOverlay.clearPresetConfiguration()
-            if wasBuiltInActive, cursorSmokeOverlay.isEnabled, !cursorSmokeOverlay.hasCustomConfiguration {
-                cursorSmokeOverlay.stop()
-                cursorSmokeSwitch.state = .off
-            }
             syncCursorTrailStyle()
             showDetail("鼠标皮肤已关闭。")
             showOptionsDetail("鼠标皮肤已关闭。")
-            saveCurrentSettings()
         }
     }
 
     @objc private func skinSizeChanged() {
         cursorSkinOverlay.displaySize = CGFloat(skinSizeSlider.doubleValue)
         syncCursorTrailStyle()
-        syncCursorSmokeStyle()
         updateSliderValueLabels()
         updateSkinStatus()
-        updateSmokeStatus()
-        saveCurrentSettings()
-    }
-
-    @objc private func effectOpacityChanged() {
-        syncEffectOpacitySettings()
-        updateSliderValueLabels()
-        updateEffectPreview()
-        saveCurrentSettings()
     }
 
     private func applyCursorSkin(_ image: NSImage, for role: CursorSkinRole) {
-        let wasBuiltInActive = activeBuiltInSkinPresetID != nil
-        activeBuiltInSkinPresetID = nil
-        cursorSmokeOverlay.clearPresetConfiguration()
-        if wasBuiltInActive, cursorSmokeOverlay.isEnabled, !cursorSmokeOverlay.hasCustomConfiguration {
-            cursorSmokeOverlay.stop()
-            cursorSmokeSwitch.state = .off
-        }
         cursorSkinOverlay.displaySize = CGFloat(skinSizeSlider.doubleValue)
         cursorSkinOverlay.setImage(image, for: role)
 
         guard role == .normal || cursorSkinOverlay.hasImage else {
-            cursorSkinSwitch.state = .off
+            cursorSkinCheckbox.state = .off
             syncCursorTrailStyle()
             updateSkinStatus(prefix: "已保存\(role.title)皮肤，请再上传正常皮肤")
             showDetail("已保存\(role.title)皮肤；开启前还需要上传正常皮肤。")
             showOptionsDetail("请再上传正常皮肤。")
-            saveCurrentSettings()
             return
         }
 
-        cursorSkinSwitch.state = .on
+        cursorSkinCheckbox.state = .on
         updateSkinStatus(prefix: "已应用\(role.title)皮肤")
 
         do {
@@ -5862,174 +3809,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             syncCursorTrailStyle()
             showDetail("\(role.title)鼠标皮肤已应用。")
             showOptionsDetail("\(role.title)鼠标皮肤已应用。")
-            saveCurrentSettings()
         } catch {
-            cursorSkinSwitch.state = .off
+            cursorSkinCheckbox.state = .off
             syncCursorTrailStyle()
             showDetail("应用\(role.title)鼠标皮肤失败：\(error.localizedDescription)")
             showOptionsDetail("应用失败：\(error.localizedDescription)")
-            saveCurrentSettings()
-        }
-    }
-
-    private func applyCursorSmoke(_ image: NSImage, emitterPoint: CursorSmokeEmitterPoint) {
-        let wasBuiltInActive = activeBuiltInSkinPresetID != nil
-        activeBuiltInSkinPresetID = nil
-        cursorSkinOverlay.clearPresetImages()
-        if wasBuiltInActive, cursorSkinOverlay.isEnabled, !cursorSkinOverlay.hasImage {
-            cursorSkinOverlay.stop()
-            cursorSkinSwitch.state = .off
-        } else if wasBuiltInActive, cursorSkinOverlay.isEnabled {
-            try? cursorSkinOverlay.start()
-        }
-        syncCursorSmokeStyle()
-        syncEffectOpacitySettings()
-        cursorSmokeOverlay.replaceConfiguration(image: image, emitterPoint: emitterPoint)
-        cursorSmokeSwitch.state = .on
-
-        do {
-            try cursorSmokeOverlay.start()
-            updateSmokeStatus(prefix: "已应用尾焰")
-            showDetail("尾焰已应用。")
-            showOptionsDetail("尾焰已应用。")
-            saveCurrentSettings()
-        } catch {
-            cursorSmokeSwitch.state = .off
-            updateSmokeStatus()
-            showDetail("应用尾焰失败：\(error.localizedDescription)")
-            showOptionsDetail("应用尾焰失败：\(error.localizedDescription)")
-            saveCurrentSettings()
-        }
-    }
-
-    @objc private func applyCustomCursorSkinFromButton(_ sender: NSButton) {
-        applyCustomCursorSkin()
-    }
-
-    private func applyCustomCursorSkin(shouldSave: Bool = true) {
-        activeBuiltInSkinPresetID = nil
-        cursorSkinUploadID += 1
-        cursorSmokeUploadID += 1
-        cursorSkinOverlay.clearPresetImages()
-        cursorSmokeOverlay.clearPresetConfiguration()
-
-        if cursorSkinOverlay.hasImage {
-            cursorSkinOverlay.displaySize = CGFloat(skinSizeSlider.doubleValue)
-            do {
-                try cursorSkinOverlay.start()
-                cursorSkinSwitch.state = .on
-            } catch {
-                cursorSkinOverlay.stop()
-                cursorSkinSwitch.state = .off
-                showDetail("切换自定义皮肤失败：\(error.localizedDescription)")
-                showOptionsDetail("切换自定义皮肤失败：\(error.localizedDescription)")
-            }
-        } else {
-            cursorSkinOverlay.stop()
-            cursorSkinSwitch.state = .off
-        }
-
-        if cursorSmokeOverlay.hasCustomConfiguration {
-            syncCursorSmokeStyle()
-            syncEffectOpacitySettings()
-            do {
-                try cursorSmokeOverlay.start()
-                cursorSmokeSwitch.state = .on
-            } catch {
-                cursorSmokeOverlay.stop()
-                cursorSmokeSwitch.state = .off
-                showDetail("切换自定义尾焰失败：\(error.localizedDescription)")
-                showOptionsDetail("切换自定义尾焰失败：\(error.localizedDescription)")
-            }
-        } else {
-            cursorSmokeOverlay.stop()
-            cursorSmokeSwitch.state = .off
-        }
-
-        syncCursorTrailStyle()
-        syncCursorSmokeStyle()
-        updateSkinStatus(prefix: cursorSkinOverlay.hasImage ? "已切换到自定义皮肤" : "请先上传自定义皮肤")
-        updateSmokeStatus(prefix: cursorSmokeOverlay.hasCustomConfiguration ? "已切换到自定义尾焰" : nil)
-        if cursorSkinOverlay.hasImage || cursorSmokeOverlay.hasCustomConfiguration {
-            showDetail("已切换到自定义皮肤。")
-            showOptionsDetail("已切换到自定义皮肤。")
-        } else {
-            showDetail("请先上传自定义鼠标皮肤图片。")
-            showOptionsDetail("请先上传自定义鼠标皮肤图片。")
-        }
-        if shouldSave {
-            saveCurrentSettings()
-        }
-    }
-
-    @objc private func applyBuiltInCursorSkinFromButton(_ sender: NSButton) {
-        let presets = BuiltInCursorSkinLibrary.presets
-        guard presets.indices.contains(sender.tag) else {
-            return
-        }
-
-        applyBuiltInCursorSkin(presets[sender.tag])
-    }
-
-    private func applyBuiltInCursorSkin(_ preset: BuiltInCursorSkinPreset, shouldSave: Bool = true) {
-        guard let cursorImage = builtInSkinImage(for: preset, resourcePath: \.cursorImageResourcePath),
-              let smokeImage = builtInSkinImage(for: preset, resourcePath: \.smokeImageResourcePath) else {
-            activeBuiltInSkinPresetID = nil
-            updateBuiltInSkinPresetSelection()
-            showDetail("无法读取\(preset.title)内置皮肤资源。")
-            showOptionsDetail("无法读取\(preset.title)内置皮肤资源。")
-            return
-        }
-
-        let wasSkinEnabled = cursorSkinOverlay.isEnabled
-        let wasSmokeEnabled = cursorSmokeOverlay.isEnabled
-
-        cursorSkinUploadID += 1
-        cursorSmokeUploadID += 1
-        cursorSkinOverlay.displaySize = CGFloat(skinSizeSlider.doubleValue)
-        cursorSkinOverlay.setPresetImages([.normal: cursorImage])
-        syncCursorSmokeStyle()
-        syncEffectOpacitySettings()
-        cursorSmokeOverlay.replacePresetConfiguration(image: smokeImage, emitterPoint: preset.smokeEmitterPoint)
-
-        do {
-            try cursorSkinOverlay.start()
-            try cursorSmokeOverlay.start()
-            cursorSkinSwitch.state = .on
-            cursorSmokeSwitch.state = .on
-            activeBuiltInSkinPresetID = preset.id
-            syncCursorTrailStyle()
-            syncCursorSmokeStyle()
-            updateSkinStatus(prefix: "已应用\(preset.title)")
-            updateSmokeStatus(prefix: "已应用\(preset.title)尾焰")
-            showDetail("已应用\(preset.title)鼠标皮肤和尾焰。")
-            showOptionsDetail("已应用\(preset.title)鼠标皮肤和尾焰。")
-            if shouldSave {
-                saveCurrentSettings()
-            }
-        } catch {
-            cursorSkinOverlay.stop()
-            cursorSkinOverlay.clearPresetImages()
-            if wasSkinEnabled {
-                try? cursorSkinOverlay.start()
-            }
-            cursorSkinSwitch.state = cursorSkinOverlay.isEnabled ? .on : .off
-
-            cursorSmokeOverlay.stop()
-            cursorSmokeOverlay.clearPresetConfiguration()
-            if wasSmokeEnabled {
-                syncEffectOpacitySettings()
-                try? cursorSmokeOverlay.start()
-            }
-            cursorSmokeSwitch.state = cursorSmokeOverlay.isEnabled ? .on : .off
-
-            activeBuiltInSkinPresetID = nil
-            syncCursorTrailStyle()
-            syncCursorSmokeStyle()
-            updateSkinStatus()
-            updateSmokeStatus()
-            showDetail("应用\(preset.title)失败：\(error.localizedDescription)")
-            showOptionsDetail("应用\(preset.title)失败：\(error.localizedDescription)")
         }
     }
 
@@ -6038,12 +3822,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             try settingsManager.apply(
                 mouseSpeed: mouseSpeedSlider.doubleValue,
                 scrollSpeed: scrollSpeedSlider.doubleValue,
-                naturalScroll: naturalScrollSwitch.state == .on
+                naturalScroll: naturalScrollCheckbox.state == .on
             )
             applyLiveSensitivityAfterUserChange()
             showDetail("已应用设置，鼠标灵敏度和滚轮灵敏度已在当前会话实时生效。")
             showOptionsDetail("已实时应用鼠标灵敏度和滚轮灵敏度。")
-            saveCurrentSettings()
         } catch {
             showDetail("应用失败：\(error.localizedDescription)")
             showOptionsDetail("应用失败：\(error.localizedDescription)")
@@ -6054,11 +3837,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         do {
             cursorTrailOverlay.stop()
             cursorSkinOverlay.stop()
-            cursorSmokeOverlay.stop()
-            cursorSmokeOverlay.emitsWhenIdle = false
-            cursorAssistOverlay.stop()
             syncCursorTrailStyle()
-            syncCursorSmokeStyle()
             eventOptimizer.stop()
             pendingRealtimeStart = false
             scrollBoostEnabled = false
@@ -6066,28 +3845,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             scrollSpeedSlider.doubleValue = defaultScrollSpeed
             scrollGainSlider.doubleValue = 1.25
             skinSizeSlider.doubleValue = 42
-            trailInitialOpacitySlider.doubleValue = AppSettingsArchive.defaultTrailInitialOpacity
-            trailFadeRateSlider.doubleValue = AppSettingsArchive.defaultTrailFadeRate
-            smokeInitialOpacitySlider.doubleValue = AppSettingsArchive.defaultSmokeInitialOpacity
-            smokeFadeRateSlider.doubleValue = AppSettingsArchive.defaultSmokeFadeRate
             cursorSkinOverlay.displaySize = CGFloat(skinSizeSlider.doubleValue)
-            naturalScrollSwitch.state = .on
-            mouseTrailSwitch.state = .off
-            cursorAssistSwitch.state = .off
-            cursorSkinSwitch.state = .off
-            cursorSmokeSwitch.state = .off
-            cursorSmokeIdleSwitch.state = .off
-            activeBuiltInSkinPresetID = nil
+            naturalScrollCheckbox.state = .on
+            mouseTrailCheckbox.state = .off
+            cursorSkinCheckbox.state = .off
             syncCursorTrailStyle()
-            syncCursorSmokeStyle()
-            syncEffectOpacitySettings()
             updateSliderValueLabels()
             updateSkinStatus()
-            updateSmokeStatus()
             try settingsManager.restoreDefaults()
-            showDetail("已关闭鼠标残影、鼠标辅助和尾焰，并把当前会话的灵敏度恢复到默认档位。")
-            showOptionsDetail("已关闭鼠标残影、鼠标辅助和尾焰并恢复默认灵敏度。")
-            saveCurrentSettings()
+            showDetail("已关闭鼠标残影，并把当前会话的灵敏度恢复到默认档位。")
+            showOptionsDetail("已关闭鼠标残影并恢复默认灵敏度。")
         } catch {
             showDetail("恢复失败：\(error.localizedDescription)")
             showOptionsDetail("恢复失败：\(error.localizedDescription)")
@@ -6105,7 +3872,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             applyLiveSensitivityAfterUserChange()
         }
 
-        saveCurrentSettings()
         refreshStatuses()
     }
 
@@ -6142,7 +3908,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             stopRealtimeOptimizerIfNoLiveChanges()
             showOptionsDetail("灵敏度已回到默认实时倍率。")
         }
-        saveCurrentSettings()
     }
 
     private func requestMissingPermissionsForRealtimeScroll() {
