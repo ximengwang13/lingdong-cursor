@@ -14,11 +14,17 @@ APP_DIR="${APP_DIR:-$ROOT_DIR/.build/$BUNDLE_NAME.app}"
 STAGING_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/mac-mouse-optimizer.XXXXXX")"
 STAGED_APP="$STAGING_ROOT/$BUNDLE_NAME.app"
 ICON_FILE="$ROOT_DIR/Resources/AppIcon.icns"
+ICONSET_DIR="$ROOT_DIR/Resources/AppIcon.iconset"
 
 cleanup() {
   rm -rf "$STAGING_ROOT"
 }
 trap cleanup EXIT
+
+if [[ ! -f "$ICON_FILE" && -d "$ICONSET_DIR" ]]; then
+  ICON_FILE="$STAGING_ROOT/AppIcon.icns"
+  iconutil -c icns "$ICONSET_DIR" -o "$ICON_FILE"
+fi
 
 SIGNING_IDENTITY="${CODE_SIGN_IDENTITY:--}"
 if [[ "$SIGNING_IDENTITY" == "-" ]]; then
