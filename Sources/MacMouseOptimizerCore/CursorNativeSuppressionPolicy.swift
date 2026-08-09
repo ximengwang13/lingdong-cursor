@@ -16,7 +16,7 @@ public enum CursorNativeSuppressionPolicy {
             showsSkinOverlay: canRenderSkin,
             suppressesSystemCursorWithAPI: canRenderSkin,
             appliesTransparentCursor: canRenderSkin,
-            appliesReplacementCursor: canRenderSkin
+            appliesReplacementCursor: false
         )
     }
 }

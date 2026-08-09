@@ -1797,12 +1797,14 @@ private final class PrivateCoreGraphicsCursorRegistrar {
     }
 
     func apply(imagesByRole: [CursorSkinRole: NSImage], displaySize: CGFloat) throws {
-        let requests = try imagesByRole.map { role, image in
-            try makeSnapshot(
-                cursorName: PrivateCursorRoleMapping.registrationDefinition(for: role).cursorName,
-                image: image,
-                displaySize: displaySize
-            )
+        let requests = try imagesByRole.flatMap { role, image in
+            try Self.cursorNames(for: role).map { cursorName in
+                try makeSnapshot(
+                    cursorName: cursorName,
+                    image: image,
+                    displaySize: displaySize
+                )
+            }
         }
 
         guard !requests.isEmpty else {
@@ -1816,9 +1818,7 @@ private final class PrivateCoreGraphicsCursorRegistrar {
         var nextBackups = backups
 
         for request in requests where nextBackups[request.cursorName] == nil {
-            guard let role = Self.role(forCursorName: request.cursorName) else {
-                continue
-            }
+            guard let role = Self.role(forCursorName: request.cursorName) else { continue }
             nextBackups[request.cursorName] = try copyCursorSnapshot(
                 for: role,
                 cursorName: request.cursorName,
@@ -2086,9 +2086,21 @@ private final class PrivateCoreGraphicsCursorRegistrar {
     }
 
     private static func role(forCursorName cursorName: String) -> CursorSkinRole? {
-        CursorSkinRole.allCases.first {
+        if cursorName == "com.apple.cursor.0" {
+            return .normal
+        }
+
+        return CursorSkinRole.allCases.first {
             PrivateCursorRoleMapping.registrationDefinition(for: $0).cursorName == cursorName
         }
+    }
+
+    private static func cursorNames(for role: CursorSkinRole) -> [String] {
+        let primaryName = PrivateCursorRoleMapping.registrationDefinition(for: role).cursorName
+        if role == .normal {
+            return [primaryName, "com.apple.cursor.0"]
+        }
+        return [primaryName]
     }
 
     private static func symbol<T>(_ name: String, as type: T.Type) -> T? {
@@ -2171,6 +2183,7 @@ final class CursorSkinOverlay {
     private var globalMouseMonitor: Any?
     private var customSkinImages: [CursorSkinRole: NSImage] = [:]
     private var presetSkinImages: [CursorSkinRole: NSImage]?
+    private var systemCursorRegistrar: PrivateCoreGraphicsCursorRegistrar?
     private var replacementCursors: [CursorSkinRole: NSCursor] = [:]
     private var replacementCursorSignatures: [CursorSkinRole: CursorImageSignature] = [:]
     private var defaultObservers: [NSObjectProtocol] = []
@@ -2212,6 +2225,7 @@ final class CursorSkinOverlay {
             updateReplacementCursors()
             refreshActiveSkin()
             if isEnabled {
+                try? applySystemCursorRegistration()
                 refreshActiveRenderingAfterConfigurationChange()
             }
         }
@@ -2265,6 +2279,7 @@ final class CursorSkinOverlay {
         updateActiveSkinRoleIfNeeded()
         refreshActiveSkin()
         if isEnabled {
+            try? applySystemCursorRegistration()
             refreshActiveRenderingAfterConfigurationChange()
         }
         if role == activeSkinRole || role == .normal {
@@ -2298,6 +2313,7 @@ final class CursorSkinOverlay {
         updateActiveSkinRoleIfNeeded()
         refreshActiveSkin()
         if isEnabled {
+            try? applySystemCursorRegistration()
             refreshActiveRenderingAfterConfigurationChange()
         }
         activeSkinChanged?()
@@ -2331,11 +2347,13 @@ final class CursorSkinOverlay {
         updateReplacementCursors()
         updateActiveSkinRoleIfNeeded()
         refreshActiveSkin()
+        try applySystemCursorRegistration()
         isSkinEnabled = true
         startOverlayRendering()
     }
 
     func stop() {
+        restoreSystemCursorRegistration()
         stopOverlayRendering()
         restoreBackgroundCursorSetPolicy()
         skinView.clear()
@@ -2354,6 +2372,7 @@ final class CursorSkinOverlay {
         }
 
         isOverlayPausedForModal = true
+        restoreSystemCursorRegistration()
         stopOverlayRendering()
         restoreBackgroundCursorSetPolicy()
         skinView.clear()
@@ -2375,6 +2394,7 @@ final class CursorSkinOverlay {
         lastReverseFacingAngle = 0
         updateActiveSkinRoleIfNeeded()
         refreshActiveSkin()
+        try? applySystemCursorRegistration()
         refreshActiveRenderingAfterConfigurationChange()
         scheduleDeferredSkinRefresh()
     }
@@ -2384,6 +2404,23 @@ final class CursorSkinOverlay {
             recoveryRegistrar.restoreAllKnownSystemCursors()
         }
         restoreSystemCursor()
+    }
+
+    private func applySystemCursorRegistration() throws {
+        let registrar: PrivateCoreGraphicsCursorRegistrar
+        if let systemCursorRegistrar {
+            registrar = systemCursorRegistrar
+        } else {
+            registrar = try PrivateCoreGraphicsCursorRegistrar()
+            systemCursorRegistrar = registrar
+        }
+
+        try registrar.apply(imagesByRole: activeImagesByRole, displaySize: resolvedDisplaySize)
+    }
+
+    private func restoreSystemCursorRegistration() {
+        systemCursorRegistrar?.restore()
+        systemCursorRegistrar = nil
     }
 
     fileprivate func handleGlobalMouseEvent(type: CGEventType, event: CGEvent) {

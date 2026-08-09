@@ -34,7 +34,7 @@ final class CursorSkinReverseFacingTests: XCTestCase {
         XCTAssertTrue(actions.showsSkinOverlay)
         XCTAssertTrue(actions.suppressesSystemCursorWithAPI)
         XCTAssertTrue(actions.appliesTransparentCursor)
-        XCTAssertTrue(actions.appliesReplacementCursor)
+        XCTAssertFalse(actions.appliesReplacementCursor)
     }
 
     func testPausedSkinOverlayDoesNotApplyNativeCursorActions() {
