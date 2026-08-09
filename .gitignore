@@ -1,8 +1,8 @@
 .DS_Store
 .build/
 dist/
+tmp/
 DerivedData/
 *.xcuserdata/
 *.swiftpm/
 *.app/
-

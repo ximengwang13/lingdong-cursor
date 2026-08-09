@@ -57,17 +57,17 @@ jobs:
         run: |
           TAG="v$VERSION"
           ASSETS=(
-            "dist/Mac-Mouse-Optimizer-v$VERSION.dmg"
-            "dist/Mac-Mouse-Optimizer-v$VERSION.zip"
+            "dist/Lingdong-Cursor-v$VERSION.dmg"
+            "dist/Lingdong-Cursor-v$VERSION.zip"
             "dist/SHA256SUMS.txt"
           )
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
-            gh release edit "$TAG" --title "Mac Mouse Optimizer $VERSION" --notes-file "dist/RELEASE_NOTES.md"
+            gh release edit "$TAG" --title "灵动光标 $VERSION" --notes-file "dist/RELEASE_NOTES.md"
           else
             gh release create "$TAG" "${ASSETS[@]}" \
               --target "$GITHUB_SHA" \
-              --title "Mac Mouse Optimizer $VERSION" \
+              --title "灵动光标 $VERSION" \
               --notes-file "dist/RELEASE_NOTES.md"
           fi
