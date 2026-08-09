@@ -13,7 +13,7 @@ swift run
 
 ```bash
 scripts/build_app.sh
-open ".build/Mac Mouse Optimizer.app"
+open ".build/灵动光标.app"
 ```
 
 生成发布包：
