@@ -24,17 +24,47 @@ final class CursorSkinReverseFacingTests: XCTestCase {
         XCTAssertNil(CursorSkinReverseFacing.rotationRadians(dx: 0.2, dy: 0.2, minimumDistance: 1.0))
     }
 
-    func testVisibleSkinOverlayUsesTransparentCursorFallback() {
+    func testVisibleReverseFacingSkinUsesTransparentCursorFallback() {
         let actions = CursorNativeSuppressionPolicy.actions(
             hasActiveSkin: true,
             hasOverlayWindow: true,
-            isPausedForModal: false
+            isPausedForModal: false,
+            usesNativeCursorRegistration: false,
+            isSystemCursorVisible: true
         )
 
         XCTAssertTrue(actions.showsSkinOverlay)
-        XCTAssertTrue(actions.suppressesSystemCursorWithAPI)
+        XCTAssertFalse(actions.suppressesSystemCursorWithAPI)
         XCTAssertTrue(actions.appliesTransparentCursor)
         XCTAssertFalse(actions.appliesReplacementCursor)
+    }
+
+    func testReverseFacingSkinHidesWithSystemCursor() {
+        let actions = CursorNativeSuppressionPolicy.actions(
+            hasActiveSkin: true,
+            hasOverlayWindow: true,
+            isPausedForModal: false,
+            usesNativeCursorRegistration: false,
+            isSystemCursorVisible: false
+        )
+
+        XCTAssertFalse(actions.showsSkinOverlay)
+        XCTAssertTrue(actions.appliesTransparentCursor)
+    }
+
+    func testNativeRegisteredSkinUsesSystemVisibilityBehavior() {
+        let actions = CursorNativeSuppressionPolicy.actions(
+            hasActiveSkin: true,
+            hasOverlayWindow: true,
+            isPausedForModal: false,
+            usesNativeCursorRegistration: true,
+            isSystemCursorVisible: true
+        )
+
+        XCTAssertFalse(actions.showsSkinOverlay)
+        XCTAssertFalse(actions.suppressesSystemCursorWithAPI)
+        XCTAssertFalse(actions.appliesTransparentCursor)
+        XCTAssertTrue(actions.appliesReplacementCursor)
     }
 
     func testPausedSkinOverlayDoesNotApplyNativeCursorActions() {

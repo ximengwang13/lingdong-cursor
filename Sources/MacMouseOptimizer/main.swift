@@ -34,43 +34,43 @@ private enum ButtonEmphasis {
 }
 
 private enum AppTheme {
-    static let cardCornerRadius: CGFloat = 8
-    static let compactCornerRadius: CGFloat = 6
-    static let rootInsets = NSEdgeInsets(top: 24, left: 24, bottom: 24, right: 24)
-    static let sectionInsets = NSEdgeInsets(top: 14, left: 14, bottom: 14, right: 14)
-    static let rowInsets = NSEdgeInsets(top: 9, left: 10, bottom: 9, right: 10)
-    static let labelColumnWidth: CGFloat = 112
-    static let valueColumnWidth: CGFloat = 70
-    static let rowMinimumHeight: CGFloat = 44
-    static let mainWindowSize = NSSize(width: 700, height: 660)
-    static let optionsWindowSize = NSSize(width: 760, height: 780)
+    static let cardCornerRadius: CGFloat = 10
+    static let compactCornerRadius: CGFloat = 8
+    static let rootInsets = NSEdgeInsets(top: 26, left: 30, bottom: 28, right: 30)
+    static let sectionInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
+    static let rowInsets = NSEdgeInsets(top: 11, left: 14, bottom: 11, right: 14)
+    static let labelColumnWidth: CGFloat = 116
+    static let valueColumnWidth: CGFloat = 64
+    static let rowMinimumHeight: CGFloat = 52
+    static let mainWindowSize = NSSize(width: 720, height: 720)
+    static let optionsWindowSize = NSSize(width: 760, height: 800)
 
     static var cardBackgroundColor: NSColor {
-        NSColor.controlBackgroundColor.withAlphaComponent(0.72)
+        NSColor.controlBackgroundColor.withAlphaComponent(0.94)
     }
 
     static var raisedBackgroundColor: NSColor {
-        NSColor.windowBackgroundColor.withAlphaComponent(0.86)
+        NSColor.controlBackgroundColor.withAlphaComponent(0.88)
     }
 
     static var subtleBackgroundColor: NSColor {
-        NSColor.controlBackgroundColor.withAlphaComponent(0.54)
+        NSColor.labelColor.withAlphaComponent(0.07)
     }
 
     static var messageBackgroundColor: NSColor {
-        NSColor.controlAccentColor.withAlphaComponent(0.08)
+        NSColor.controlAccentColor.withAlphaComponent(0.075)
     }
 
     static var borderColor: NSColor {
-        NSColor.separatorColor.withAlphaComponent(0.34)
+        NSColor.separatorColor.withAlphaComponent(0.42)
     }
 
     static var accentBackgroundColor: NSColor {
-        NSColor.controlAccentColor.withAlphaComponent(0.14)
+        NSColor.controlAccentColor.withAlphaComponent(0.12)
     }
 
     static var rowBackgroundColor: NSColor {
-        NSColor.windowBackgroundColor.withAlphaComponent(0.46)
+        cardBackgroundColor
     }
 
     static var buttonTitleColor: NSColor {
@@ -89,18 +89,19 @@ private enum AppTheme {
     }
 
     static func configureWindow(_ window: NSWindow) {
-        window.backgroundColor = .clear
+        window.backgroundColor = .windowBackgroundColor
         window.hasShadow = true
-        window.isMovableByWindowBackground = true
-        window.isOpaque = false
+        window.isMovableByWindowBackground = false
+        window.isOpaque = true
         window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
+        window.titleVisibility = .visible
+        window.titlebarSeparatorStyle = .none
     }
 
     static func contentView(containing root: NSView) -> NSView {
         let visualEffectView = NSVisualEffectView()
         visualEffectView.blendingMode = .withinWindow
-        visualEffectView.material = .windowBackground
+        visualEffectView.material = .contentBackground
         visualEffectView.state = .active
         visualEffectView.addSubview(root)
         root.translatesAutoresizingMaskIntoConstraints = false
@@ -132,28 +133,28 @@ private enum AppTheme {
     static func styleControlRow(_ row: NSStackView) {
         row.alignment = .centerY
         row.distribution = .fill
-        row.spacing = 10
+        row.spacing = 12
         row.edgeInsets = rowInsets
         row.heightAnchor.constraint(greaterThanOrEqualToConstant: rowMinimumHeight).isActive = true
         styleCard(
             row,
             backgroundColor: rowBackgroundColor,
-            borderColor: NSColor.separatorColor.withAlphaComponent(0.18),
-            cornerRadius: compactCornerRadius,
+            borderColor: borderColor,
+            cornerRadius: cardCornerRadius,
             borderWidth: 0.5
         )
     }
 
     static func stylePill(_ label: NSTextField, foregroundColor: NSColor, backgroundColor: NSColor) {
         label.alignment = .center
-        label.font = .systemFont(ofSize: 12, weight: .semibold)
+        label.font = .systemFont(ofSize: 11, weight: .medium)
         label.textColor = foregroundColor
         label.wantsLayer = true
         label.layer?.backgroundColor = backgroundColor.cgColor
         label.layer?.borderColor = foregroundColor.withAlphaComponent(0.22).cgColor
         label.layer?.borderWidth = 1
         label.layer?.cornerCurve = .continuous
-        label.layer?.cornerRadius = 8
+        label.layer?.cornerRadius = 7
         label.layer?.masksToBounds = true
     }
 }
@@ -178,15 +179,16 @@ private func configureButton(
     symbolName: String? = nil,
     emphasis: ButtonEmphasis = .secondary
 ) {
-    let font = NSFont.systemFont(ofSize: 13, weight: .medium)
+    let font = NSFont.systemFont(ofSize: 12, weight: .medium)
     let tintColor = AppTheme.tintColor(for: emphasis)
     button.title = title
     button.bezelStyle = .rounded
     button.controlSize = .regular
     button.font = font
-    button.attributedTitle = readableButtonTitle(title, font: font, foregroundColor: tintColor)
-    button.contentTintColor = tintColor
-    button.bezelColor = emphasis == .secondary ? nil : tintColor.withAlphaComponent(0.14)
+    let titleColor: NSColor = emphasis == .primary ? .white : tintColor
+    button.attributedTitle = readableButtonTitle(title, font: font, foregroundColor: titleColor)
+    button.contentTintColor = titleColor
+    button.bezelColor = emphasis == .secondary ? nil : tintColor
     button.image = symbolName.flatMap {
         NSImage(systemSymbolName: $0, accessibilityDescription: title)
     }
@@ -196,7 +198,7 @@ private func configureButton(
     button.setContentHuggingPriority(.defaultHigh, for: .horizontal)
 
     let textWidth = ceil((title as NSString).size(withAttributes: [.font: font]).width)
-    let minimumWidth = max(72, textWidth + (symbolName == nil ? 30 : 54))
+    let minimumWidth = max(68, textWidth + (symbolName == nil ? 26 : 48))
     for constraint in button.constraints where constraint.identifier == buttonMinimumWidthConstraintIdentifier {
         button.removeConstraint(constraint)
     }
@@ -275,6 +277,49 @@ private enum TransparentImageRenderer {
             height: height,
             bytesPerRow: bytesPerRow
         )
+    }
+
+    static func drawCenteredOnSquareCanvas(_ image: CGImage) -> CGImage? {
+        let side = max(image.width, image.height)
+        let bytesPerRow = side * bytesPerPixel
+        var pixels = [UInt8](repeating: 0, count: side * bytesPerRow)
+        let didDraw = pixels.withUnsafeMutableBytes { buffer in
+            guard let baseAddress = buffer.baseAddress,
+                  let context = CGContext(
+                    data: baseAddress,
+                    width: side,
+                    height: side,
+                    bitsPerComponent: 8,
+                    bytesPerRow: bytesPerRow,
+                    space: colorSpace,
+                    bitmapInfo: transparentBitmapInfo.rawValue
+                  ) else {
+                return false
+            }
+
+            context.clear(CGRect(x: 0, y: 0, width: side, height: side))
+            context.draw(
+                image,
+                in: CGRect(
+                    x: CGFloat(side - image.width) / 2,
+                    y: CGFloat(side - image.height) / 2,
+                    width: CGFloat(image.width),
+                    height: CGFloat(image.height)
+                )
+            )
+            context.flush()
+            return true
+        }
+
+        guard didDraw else {
+            return nil
+        }
+        return makeImage(from: TransparentImageBuffer(
+            pixels: pixels,
+            width: side,
+            height: side,
+            bytesPerRow: bytesPerRow
+        ))
     }
 
     static func makeImage(from buffer: TransparentImageBuffer) -> CGImage? {
@@ -1808,7 +1853,7 @@ private final class PrivateCoreGraphicsCursorRegistrar {
         }
 
         guard !requests.isEmpty else {
-            throw RuntimeError("请先上传并剪裁一张正常鼠标皮肤图片。")
+            throw RuntimeError("请先上传一张正常鼠标皮肤图片。")
         }
 
         let connection = mainConnectionGetter()
@@ -2184,6 +2229,7 @@ final class CursorSkinOverlay {
     private var customSkinImages: [CursorSkinRole: NSImage] = [:]
     private var presetSkinImages: [CursorSkinRole: NSImage]?
     private var systemCursorRegistrar: PrivateCoreGraphicsCursorRegistrar?
+    private var isSystemCursorRegistrationActive = false
     private var replacementCursors: [CursorSkinRole: NSCursor] = [:]
     private var replacementCursorSignatures: [CursorSkinRole: CursorImageSignature] = [:]
     private var defaultObservers: [NSObjectProtocol] = []
@@ -2331,7 +2377,7 @@ final class CursorSkinOverlay {
 
     func start() throws {
         guard hasImage else {
-            throw RuntimeError("请先上传并剪裁一张正常鼠标皮肤图片。")
+            throw RuntimeError("请先上传一张正常鼠标皮肤图片。")
         }
         guard !isEnabled else {
             resumeAfterModal()
@@ -2415,12 +2461,15 @@ final class CursorSkinOverlay {
             systemCursorRegistrar = registrar
         }
 
+        isSystemCursorRegistrationActive = false
         try registrar.apply(imagesByRole: activeImagesByRole, displaySize: resolvedDisplaySize)
+        isSystemCursorRegistrationActive = true
     }
 
     private func restoreSystemCursorRegistration() {
         systemCursorRegistrar?.restore()
         systemCursorRegistrar = nil
+        isSystemCursorRegistrationActive = false
     }
 
     fileprivate func handleGlobalMouseEvent(type: CGEventType, event: CGEvent) {
@@ -2780,17 +2829,14 @@ final class CursorSkinOverlay {
 
     private func syncCursorMaskAndSkinVisibility() {
         lastMaskSyncTime = ProcessInfo.processInfo.systemUptime
+        let isSystemCursorVisible = SystemCursorVisibility.isVisible() ?? true
         let actions = CursorNativeSuppressionPolicy.actions(
             hasActiveSkin: activeSkinImage() != nil,
             hasOverlayWindow: window != nil,
-            isPausedForModal: isOverlayPausedForModal
+            isPausedForModal: isOverlayPausedForModal,
+            usesNativeCursorRegistration: isSystemCursorRegistrationActive && !isReverseFacingEnabled,
+            isSystemCursorVisible: isSystemCursorVisible
         )
-        guard actions.showsSkinOverlay ||
-            actions.suppressesSystemCursorWithAPI ||
-            actions.appliesTransparentCursor ||
-            actions.appliesReplacementCursor else {
-            return
-        }
 
         if actions.appliesReplacementCursor, applyReplacementCursor() {
             skinView.setSkinVisible(false)
@@ -2798,16 +2844,15 @@ final class CursorSkinOverlay {
             return
         }
 
-        let wasSystemCursorVisible = SystemCursorVisibility.isVisible() ?? true
         skinView.setSkinVisible(actions.showsSkinOverlay)
         if actions.appliesTransparentCursor,
-           wasSystemCursorVisible || !hasAppliedTransparentCursor {
+           isSystemCursorVisible || !hasAppliedTransparentCursor {
             TransparentSystemCursor.apply()
             hasAppliedTransparentCursor = true
         }
         if actions.suppressesSystemCursorWithAPI {
             suppressRenderedSystemCursor(
-                recoveringFromVisibleCursor: wasSystemCursorVisible
+                recoveringFromVisibleCursor: isSystemCursorVisible
             )
         } else {
             releaseRenderedSystemCursorSuppression()
@@ -3036,308 +3081,7 @@ final class CursorSkinOverlay {
     }
 }
 
-final class CursorSkinCropController: NSObject {
-    private let sourceImage: NSImage
-    private let sourceCGImage: CGImage
-    private let detectedCutoutRect: CGRect?
-    private let sourceStatusPrefix: String
-    private let applyHandler: (NSImage) -> Void
-    private let cancelHandler: () -> Void
-
-    private var window: NSWindow!
-    private let previewImageView = NSImageView()
-    private let xSlider = NSSlider(value: 0, minValue: 0, maxValue: 1, target: nil, action: nil)
-    private let ySlider = NSSlider(value: 0, minValue: 0, maxValue: 1, target: nil, action: nil)
-    private let sizeSlider = NSSlider(value: 1, minValue: 0.15, maxValue: 1, target: nil, action: nil)
-    private let statusLabel = NSTextField(labelWithString: "")
-    private var didFinish = false
-    private var statusPrefix = ""
-
-    convenience init?(image: NSImage, applyHandler: @escaping (NSImage) -> Void, cancelHandler: @escaping () -> Void = {}) {
-        var proposedRect = NSRect(origin: .zero, size: image.size)
-        guard let cgImage = image.cgImage(forProposedRect: &proposedRect, context: nil, hints: nil) else {
-            return nil
-        }
-
-        self.init(
-            preparedSource: Self.prepareCropSource(from: cgImage),
-            applyHandler: applyHandler,
-            cancelHandler: cancelHandler
-        )
-    }
-
-    static func makeAsync(
-        from cgImage: CGImage,
-        applyHandler: @escaping (NSImage) -> Void,
-        cancelHandler: @escaping () -> Void = {},
-        completion: @escaping (CursorSkinCropController) -> Void
-    ) {
-        DispatchQueue.global(qos: .userInitiated).async {
-            let preparedSource = Self.prepareCropSource(from: cgImage)
-
-            DispatchQueue.main.async {
-                completion(CursorSkinCropController(
-                    preparedSource: preparedSource,
-                    applyHandler: applyHandler,
-                    cancelHandler: cancelHandler
-                ))
-            }
-        }
-    }
-
-    private init(
-        preparedSource: PreparedCropSource,
-        applyHandler: @escaping (NSImage) -> Void,
-        cancelHandler: @escaping () -> Void
-    ) {
-        sourceCGImage = preparedSource.image
-        sourceImage = NSImage(
-            cgImage: preparedSource.image,
-            size: NSSize(width: preparedSource.image.width, height: preparedSource.image.height)
-        )
-        sourceStatusPrefix = preparedSource.statusPrefix
-        detectedCutoutRect = preparedSource.detectedCutoutRect
-        self.applyHandler = applyHandler
-        self.cancelHandler = cancelHandler
-        super.init()
-        buildWindow()
-        applyDetectedCutoutIfNeeded()
-        updatePreview()
-    }
-
-    func show() {
-        window.level = cropWindowLevel
-        window.orderFrontRegardless()
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-    }
-
-    private func buildWindow() {
-        let root = NSStackView()
-        root.orientation = .vertical
-        root.alignment = .width
-        root.spacing = 16
-        root.edgeInsets = AppTheme.rootInsets
-
-        let title = NSTextField(labelWithString: "剪裁鼠标皮肤")
-        title.font = .systemFont(ofSize: 20, weight: .semibold)
-        title.textColor = .labelColor
-        root.addArrangedSubview(title)
-
-        previewImageView.imageScaling = .scaleProportionallyUpOrDown
-        previewImageView.wantsLayer = true
-        previewImageView.layer?.backgroundColor = AppTheme.raisedBackgroundColor.cgColor
-        previewImageView.layer?.borderColor = AppTheme.borderColor.cgColor
-        previewImageView.layer?.borderWidth = 1
-        previewImageView.layer?.cornerCurve = .continuous
-        previewImageView.layer?.cornerRadius = AppTheme.cardCornerRadius
-        previewImageView.widthAnchor.constraint(equalToConstant: 200).isActive = true
-        previewImageView.heightAnchor.constraint(equalToConstant: 200).isActive = true
-        root.addArrangedSubview(centeredView(previewImageView))
-
-        [xSlider, ySlider, sizeSlider].forEach { slider in
-            slider.isContinuous = true
-            slider.target = self
-            slider.action = #selector(sliderChanged)
-        }
-
-        root.addArrangedSubview(sliderRow(title: "横向位置", slider: xSlider))
-        root.addArrangedSubview(sliderRow(title: "纵向位置", slider: ySlider))
-        root.addArrangedSubview(sliderRow(title: "剪裁大小", slider: sizeSlider))
-
-        statusLabel.font = .systemFont(ofSize: 12)
-        statusLabel.textColor = .secondaryLabelColor
-        statusLabel.lineBreakMode = .byWordWrapping
-        statusLabel.maximumNumberOfLines = 2
-        root.addArrangedSubview(messageView(for: statusLabel))
-
-        let buttonRow = NSStackView()
-        buttonRow.orientation = .horizontal
-        buttonRow.spacing = 10
-        buttonRow.alignment = .centerY
-        let buttonSpacer = NSView()
-        buttonSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        buttonRow.addArrangedSubview(buttonSpacer)
-        buttonRow.addArrangedSubview(makeButton(title: "应用皮肤", symbolName: "checkmark.circle", action: #selector(applyCrop), emphasis: .primary))
-        buttonRow.addArrangedSubview(makeButton(title: "取消", symbolName: "xmark.circle", action: #selector(cancel)))
-        root.addArrangedSubview(buttonRow)
-
-        let view = AppTheme.contentView(containing: root)
-
-        window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 560),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered,
-            defer: false
-        )
-        window.center()
-        window.level = cropWindowLevel
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        window.hidesOnDeactivate = false
-        window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 480, height: 520)
-        window.title = "剪裁鼠标皮肤"
-        window.delegate = self
-        AppTheme.configureWindow(window)
-        window.contentView = view
-    }
-
-    private func centeredView(_ view: NSView) -> NSView {
-        let row = NSStackView()
-        row.orientation = .horizontal
-        row.alignment = .centerY
-        let leadingSpacer = NSView()
-        let trailingSpacer = NSView()
-        leadingSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        trailingSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        row.addArrangedSubview(leadingSpacer)
-        row.addArrangedSubview(view)
-        row.addArrangedSubview(trailingSpacer)
-        return row
-    }
-
-    private func messageView(for label: NSTextField) -> NSView {
-        let container = NSStackView()
-        container.orientation = .horizontal
-        container.alignment = .top
-        container.spacing = 8
-        container.edgeInsets = AppTheme.rowInsets
-        AppTheme.styleCard(
-            container,
-            backgroundColor: AppTheme.messageBackgroundColor,
-            borderColor: NSColor.controlAccentColor.withAlphaComponent(0.18),
-            cornerRadius: AppTheme.compactCornerRadius
-        )
-        if let image = NSImage(systemSymbolName: "info.circle", accessibilityDescription: label.stringValue) {
-            let imageView = NSImageView(image: image)
-            imageView.translatesAutoresizingMaskIntoConstraints = false
-            imageView.imageScaling = .scaleProportionallyDown
-            imageView.contentTintColor = .controlAccentColor
-            NSLayoutConstraint.activate([
-                imageView.widthAnchor.constraint(equalToConstant: 20),
-                imageView.heightAnchor.constraint(equalToConstant: 20)
-            ])
-            container.addArrangedSubview(imageView)
-        }
-        container.addArrangedSubview(label)
-        return container
-    }
-
-    private func sliderRow(title: String, slider: NSSlider) -> NSView {
-        let row = NSStackView()
-        row.orientation = .horizontal
-        AppTheme.styleControlRow(row)
-
-        let label = NSTextField(labelWithString: title)
-        label.font = .systemFont(ofSize: 13, weight: .medium)
-        label.textColor = .secondaryLabelColor
-        label.widthAnchor.constraint(equalToConstant: AppTheme.labelColumnWidth).isActive = true
-        slider.controlSize = .small
-        slider.widthAnchor.constraint(greaterThanOrEqualToConstant: 260).isActive = true
-        slider.setContentHuggingPriority(.defaultLow, for: .horizontal)
-
-        row.addArrangedSubview(label)
-        row.addArrangedSubview(slider)
-        return row
-    }
-
-    private func makeButton(
-        title: String,
-        symbolName: String? = nil,
-        action: Selector,
-        emphasis: ButtonEmphasis = .secondary
-    ) -> NSButton {
-        let button = NSButton(title: title, target: self, action: action)
-        configureButton(
-            button,
-            title: title,
-            symbolName: symbolName,
-            emphasis: emphasis
-        )
-        return button
-    }
-
-    @objc private func sliderChanged() {
-        updatePreview()
-    }
-
-    @objc private func applyCrop() {
-        guard let croppedImage = croppedImage() else {
-            statusLabel.stringValue = "剪裁失败，请换一张图片。"
-            return
-        }
-
-        didFinish = true
-        window.close()
-        applyHandler(croppedImage)
-    }
-
-    @objc private func cancel() {
-        didFinish = true
-        window.close()
-        cancelHandler()
-    }
-
-    private func updatePreview() {
-        guard let croppedImage = croppedImage() else {
-            previewImageView.image = sourceImage
-            statusLabel.stringValue = "无法预览剪裁结果。"
-            return
-        }
-
-        previewImageView.image = croppedImage
-        let rect = cropRect()
-        statusLabel.stringValue = "\(statusPrefix)剪裁区域：\(Int(rect.width)) x \(Int(rect.height))"
-    }
-
-    private func croppedImage() -> NSImage? {
-        guard let cropped = sourceCGImage.cropping(to: cropRect()) else {
-            return nil
-        }
-
-        return NSImage(
-            cgImage: cropped,
-            size: NSSize(width: cropped.width, height: cropped.height)
-        )
-    }
-
-    private func cropRect() -> CGRect {
-        let imageWidth = CGFloat(sourceCGImage.width)
-        let imageHeight = CGFloat(sourceCGImage.height)
-        let minSide = min(imageWidth, imageHeight)
-        let cropSide = max(1, floor(minSide * CGFloat(sizeSlider.doubleValue)))
-        let maxX = max(0, imageWidth - cropSide)
-        let maxY = max(0, imageHeight - cropSide)
-        let x = floor(maxX * CGFloat(xSlider.doubleValue))
-        let y = floor(maxY * CGFloat(ySlider.doubleValue))
-        return CGRect(x: x, y: y, width: cropSide, height: cropSide)
-    }
-
-    private func applyDetectedCutoutIfNeeded() {
-        guard let detectedCutoutRect else {
-            statusPrefix = sourceStatusPrefix
-            return
-        }
-
-        let imageWidth = CGFloat(sourceCGImage.width)
-        let imageHeight = CGFloat(sourceCGImage.height)
-        let minSide = min(imageWidth, imageHeight)
-        let padding = max(2, minSide * 0.04)
-        let paddedRect = detectedCutoutRect
-            .insetBy(dx: -padding, dy: -padding)
-            .intersection(CGRect(x: 0, y: 0, width: imageWidth, height: imageHeight))
-        let cropSide = min(minSide, max(paddedRect.width, paddedRect.height))
-        let maxX = max(0, imageWidth - cropSide)
-        let maxY = max(0, imageHeight - cropSide)
-        let cropX = min(max(paddedRect.midX - cropSide / 2, 0), maxX)
-        let cropY = min(max(paddedRect.midY - cropSide / 2, 0), maxY)
-
-        sizeSlider.doubleValue = Double(cropSide / minSide)
-        xSlider.doubleValue = maxX > 0 ? Double(cropX / maxX) : 0
-        ySlider.doubleValue = maxY > 0 ? Double(cropY / maxY) : 0
-        statusPrefix = "\(sourceStatusPrefix)已识别抠图透明边界。"
-    }
-
+private enum CursorSkinImageProcessor {
     private struct PreparedSourceImage {
         let image: CGImage
         let statusPrefix: String
@@ -3349,18 +3093,12 @@ final class CursorSkinCropController: NSObject {
         let detectedCutoutRect: CGRect?
     }
 
-    private struct RGBColor {
-        let r: Int
-        let g: Int
-        let b: Int
-    }
-
     private static func prepareSourceImage(_ image: CGImage) -> PreparedSourceImage {
         let maxSourceSide: CGFloat = 2048
         let sourceScale = min(1, maxSourceSide / CGFloat(max(image.width, image.height)))
         let width = max(1, Int((CGFloat(image.width) * sourceScale).rounded()))
         let height = max(1, Int((CGFloat(image.height) * sourceScale).rounded()))
-        guard var buffer = TransparentImageRenderer.draw(
+        guard let buffer = TransparentImageRenderer.draw(
             image,
             width: width,
             height: height,
@@ -3369,42 +3107,19 @@ final class CursorSkinCropController: NSObject {
             return PreparedSourceImage(image: image, statusPrefix: "")
         }
 
-        let actions = CursorSkinCutoutProcessor.prepareCutoutTransparency(
-            pixels: &buffer.pixels,
+        let analysis = CursorSkinCutoutProcessor.analyzeCutout(
+            pixels: buffer.pixels,
             width: buffer.width,
             height: buffer.height,
             bytesPerRow: buffer.bytesPerRow
         )
-        let statusPrefix = statusPrefix(for: actions)
+        let statusPrefix = analysis.hasTransparentCutout ? "已识别透明抠图。" : "未识别到透明抠图，已保留原图背景。"
 
         guard let prepared = TransparentImageRenderer.makeImage(from: buffer) else {
             return PreparedSourceImage(image: image, statusPrefix: statusPrefix)
         }
 
         return PreparedSourceImage(image: prepared, statusPrefix: statusPrefix)
-    }
-
-    private static func statusPrefix(for actions: CursorSkinCutoutProcessingActions) -> String {
-        var statusPrefix = ""
-
-        if actions.contains(.removedConnectedLowAlphaBackground) {
-            statusPrefix += "已清理半透明残留。"
-        }
-        if actions.contains(.removedCheckerboardBackground) {
-            statusPrefix += "已识别棋盘格抠图背景。"
-        } else if actions.contains(.removedConnectedEdgeBackground) {
-            statusPrefix += "已自动清理边缘背景。"
-        } else if !actions.contains(.detectedUsefulTransparency) {
-            statusPrefix += "未检测到透明通道。"
-        }
-        if actions.contains(.removedTransparentEdgeResidue) {
-            statusPrefix += "已压实透明边缘。"
-        }
-        if actions.contains(.clearedLowAlphaResidue) {
-            statusPrefix += "已清除低透明度残留。"
-        }
-
-        return statusPrefix
     }
 
     private static func prepareCropSource(from image: CGImage) -> PreparedCropSource {
@@ -3453,10 +3168,41 @@ final class CursorSkinCropController: NSObject {
             return image
         }
 
-        let preparedImage = prepareSourceImage(cgImage)
-        return NSImage(
-            cgImage: preparedImage.image,
-            size: NSSize(width: preparedImage.image.width, height: preparedImage.image.height)
+        return automaticallyPreparedCursorSkinImage(from: cgImage).image
+    }
+
+    static func automaticallyPreparedCursorSkinImage(from image: CGImage) -> (image: NSImage, status: String) {
+        let prepared = prepareCropSource(from: image)
+        let fullRect = CGRect(x: 0, y: 0, width: prepared.image.width, height: prepared.image.height)
+        guard let visibleBounds = prepared.detectedCutoutRect else {
+            return (
+                NSImage(cgImage: prepared.image, size: fullRect.size),
+                prepared.statusPrefix
+            )
+        }
+
+        let padding = max(2, max(visibleBounds.width, visibleBounds.height) * 0.06)
+        let paddedBounds = visibleBounds.insetBy(dx: -padding, dy: -padding).intersection(fullRect)
+        let cropRect = clippedPixelRect(
+            paddedBounds,
+            width: prepared.image.width,
+            height: prepared.image.height
+        )
+        guard let cropped = prepared.image.cropping(to: cropRect) else {
+            return (NSImage(cgImage: prepared.image, size: fullRect.size), prepared.statusPrefix)
+        }
+
+        guard let squareCGImage = TransparentImageRenderer.drawCenteredOnSquareCanvas(cropped) else {
+            return (NSImage(cgImage: cropped, size: NSSize(width: cropped.width, height: cropped.height)), prepared.statusPrefix)
+        }
+        let squareImage = NSImage(
+            cgImage: squareCGImage,
+            size: NSSize(width: squareCGImage.width, height: squareCGImage.height)
+        )
+
+        return (
+            squareImage,
+            prepared.statusPrefix + "已自动定位主体边界。"
         )
     }
 
@@ -3468,346 +3214,6 @@ final class CursorSkinCropController: NSObject {
         }
 
         return clipped
-    }
-
-    private static func hasUsefulTransparency(in pixels: [UInt8], pixelCount: Int) -> Bool {
-        let transparentThreshold: UInt8 = 245
-        var transparentPixelCount = 0
-
-        for pixelIndex in 0..<pixelCount where pixels[pixelIndex * 4 + 3] < transparentThreshold {
-            transparentPixelCount += 1
-            if transparentPixelCount > max(12, pixelCount / 1000) {
-                return true
-            }
-        }
-
-        return false
-    }
-
-    private static func removeConnectedEdgeBackground(
-        from pixels: inout [UInt8],
-        width: Int,
-        height: Int,
-        bytesPerRow: Int
-    ) -> Bool {
-        let backgroundColors = dominantEdgeColors(in: pixels, width: width, height: height, bytesPerRow: bytesPerRow)
-        guard !backgroundColors.isEmpty else {
-            return false
-        }
-
-        let pixelCount = width * height
-        var visited = [UInt8](repeating: 0, count: pixelCount)
-        var queue: [Int] = []
-        queue.reserveCapacity(width * 2 + height * 2)
-
-        func enqueueIfBackground(_ index: Int) {
-            guard visited[index] == 0, pixelMatchesBackground(
-                pixels,
-                pixelIndex: index,
-                bytesPerRow: bytesPerRow,
-                width: width,
-                colors: backgroundColors
-            ) else {
-                return
-            }
-
-            visited[index] = 1
-            queue.append(index)
-        }
-
-        for x in 0..<width {
-            enqueueIfBackground(x)
-            enqueueIfBackground((height - 1) * width + x)
-        }
-
-        for y in 0..<height {
-            enqueueIfBackground(y * width)
-            enqueueIfBackground(y * width + width - 1)
-        }
-
-        var head = 0
-        while head < queue.count {
-            let index = queue[head]
-            head += 1
-
-            let x = index % width
-            let y = index / width
-            if x > 0 {
-                enqueueIfBackground(index - 1)
-            }
-            if x < width - 1 {
-                enqueueIfBackground(index + 1)
-            }
-            if y > 0 {
-                enqueueIfBackground(index - width)
-            }
-            if y < height - 1 {
-                enqueueIfBackground(index + width)
-            }
-        }
-
-        let removedPixelCount = queue.count
-        guard removedPixelCount > max(16, pixelCount / 200), removedPixelCount < pixelCount - 4 else {
-            return false
-        }
-
-        for index in queue {
-            let offset = pixelOffset(index, bytesPerRow: bytesPerRow, width: width)
-            pixels[offset] = 0
-            pixels[offset + 1] = 0
-            pixels[offset + 2] = 0
-            pixels[offset + 3] = 0
-        }
-
-        return true
-    }
-
-    private static func removeConnectedLowAlphaBackground(
-        from pixels: inout [UInt8],
-        width: Int,
-        height: Int,
-        bytesPerRow: Int
-    ) -> Bool {
-        let alphaThreshold: UInt8 = 72
-        let pixelCount = width * height
-        var visited = [UInt8](repeating: 0, count: pixelCount)
-        var queue: [Int] = []
-        queue.reserveCapacity(width * 2 + height * 2)
-
-        func enqueueIfLowAlpha(_ index: Int) {
-            let offset = pixelOffset(index, bytesPerRow: bytesPerRow, width: width)
-            guard visited[index] == 0, pixels[offset + 3] <= alphaThreshold else {
-                return
-            }
-
-            visited[index] = 1
-            queue.append(index)
-        }
-
-        for x in 0..<width {
-            enqueueIfLowAlpha(x)
-            enqueueIfLowAlpha((height - 1) * width + x)
-        }
-
-        for y in 0..<height {
-            enqueueIfLowAlpha(y * width)
-            enqueueIfLowAlpha(y * width + width - 1)
-        }
-
-        var head = 0
-        while head < queue.count {
-            let index = queue[head]
-            head += 1
-
-            let x = index % width
-            let y = index / width
-            if x > 0 {
-                enqueueIfLowAlpha(index - 1)
-            }
-            if x < width - 1 {
-                enqueueIfLowAlpha(index + 1)
-            }
-            if y > 0 {
-                enqueueIfLowAlpha(index - width)
-            }
-            if y < height - 1 {
-                enqueueIfLowAlpha(index + width)
-            }
-        }
-
-        guard queue.count > max(12, pixelCount / 1000) else {
-            return false
-        }
-
-        for index in queue {
-            clearPixel(&pixels, pixelIndex: index, bytesPerRow: bytesPerRow, width: width)
-        }
-
-        return true
-    }
-
-    private static func removeTransparentEdgeResidue(
-        from pixels: inout [UInt8],
-        width: Int,
-        height: Int,
-        bytesPerRow: Int,
-        backgroundColors: [RGBColor]
-    ) -> Bool {
-        var removedPixelCount = 0
-
-        for _ in 0..<2 {
-            var pixelsToClear: [Int] = []
-
-            for y in 0..<height {
-                for x in 0..<width {
-                    let index = y * width + x
-                    let offset = y * bytesPerRow + x * 4
-                    let alpha = pixels[offset + 3]
-                    guard alpha > 0, touchesTransparentPixel(pixels, x: x, y: y, width: width, height: height, bytesPerRow: bytesPerRow) else {
-                        continue
-                    }
-
-                    if alpha <= 96 || (!backgroundColors.isEmpty && pixelMatchesBackground(
-                        pixels,
-                        pixelIndex: index,
-                        bytesPerRow: bytesPerRow,
-                        width: width,
-                        colors: backgroundColors,
-                        tolerance: 72
-                    )) {
-                        pixelsToClear.append(index)
-                    }
-                }
-            }
-
-            guard !pixelsToClear.isEmpty else {
-                break
-            }
-
-            removedPixelCount += pixelsToClear.count
-            for index in pixelsToClear {
-                clearPixel(&pixels, pixelIndex: index, bytesPerRow: bytesPerRow, width: width)
-            }
-        }
-
-        return removedPixelCount > 0
-    }
-
-    private static func forceFullyTransparentPixels(in pixels: inout [UInt8], pixelCount: Int) -> Bool {
-        let alphaThreshold: UInt8 = 36
-        var changedPixelCount = 0
-
-        for index in 0..<pixelCount {
-            let offset = index * 4
-            let alpha = pixels[offset + 3]
-            guard alpha > 0, alpha <= alphaThreshold else {
-                continue
-            }
-
-            pixels[offset] = 0
-            pixels[offset + 1] = 0
-            pixels[offset + 2] = 0
-            pixels[offset + 3] = 0
-            changedPixelCount += 1
-        }
-
-        return changedPixelCount > 0
-    }
-
-    private static func dominantEdgeColors(
-        in pixels: [UInt8],
-        width: Int,
-        height: Int,
-        bytesPerRow: Int
-    ) -> [RGBColor] {
-        let step = max(1, min(width, height) / 96)
-        var buckets: [Int: (count: Int, r: Int, g: Int, b: Int)] = [:]
-        var sampleCount = 0
-
-        func sample(_ x: Int, _ y: Int) {
-            let offset = y * bytesPerRow + x * 4
-            guard pixels[offset + 3] > 240 else {
-                return
-            }
-
-            let r = Int(pixels[offset])
-            let g = Int(pixels[offset + 1])
-            let b = Int(pixels[offset + 2])
-            let key = (r / 16) << 8 | (g / 16) << 4 | (b / 16)
-            var bucket = buckets[key] ?? (count: 0, r: 0, g: 0, b: 0)
-            bucket.count += 1
-            bucket.r += r
-            bucket.g += g
-            bucket.b += b
-            buckets[key] = bucket
-            sampleCount += 1
-        }
-
-        stride(from: 0, to: width, by: step).forEach { x in
-            sample(x, 0)
-            sample(x, height - 1)
-        }
-        stride(from: 0, to: height, by: step).forEach { y in
-            sample(0, y)
-            sample(width - 1, y)
-        }
-
-        let minimumCount = max(8, sampleCount / 8)
-        return buckets.values
-            .filter { $0.count >= minimumCount }
-            .sorted { $0.count > $1.count }
-            .prefix(3)
-            .map { bucket in
-                RGBColor(
-                    r: bucket.r / bucket.count,
-                    g: bucket.g / bucket.count,
-                    b: bucket.b / bucket.count
-                )
-            }
-    }
-
-    private static func pixelMatchesBackground(
-        _ pixels: [UInt8],
-        pixelIndex: Int,
-        bytesPerRow: Int,
-        width: Int,
-        colors: [RGBColor],
-        tolerance: Int = 46
-    ) -> Bool {
-        let offset = pixelOffset(pixelIndex, bytesPerRow: bytesPerRow, width: width)
-        guard pixels[offset + 3] > 20 else {
-            return true
-        }
-
-        let r = Int(pixels[offset])
-        let g = Int(pixels[offset + 1])
-        let b = Int(pixels[offset + 2])
-        let toleranceSquared = tolerance * tolerance
-
-        return colors.contains { color in
-            let dr = r - color.r
-            let dg = g - color.g
-            let db = b - color.b
-            return dr * dr + dg * dg + db * db <= toleranceSquared
-        }
-    }
-
-    private static func pixelOffset(_ pixelIndex: Int, bytesPerRow: Int, width: Int) -> Int {
-        let y = pixelIndex / width
-        let x = pixelIndex % width
-        return y * bytesPerRow + x * 4
-    }
-
-    private static func touchesTransparentPixel(
-        _ pixels: [UInt8],
-        x: Int,
-        y: Int,
-        width: Int,
-        height: Int,
-        bytesPerRow: Int
-    ) -> Bool {
-        let neighbors = [
-            (x - 1, y),
-            (x + 1, y),
-            (x, y - 1),
-            (x, y + 1)
-        ]
-
-        return neighbors.contains { neighborX, neighborY in
-            guard neighborX >= 0, neighborX < width, neighborY >= 0, neighborY < height else {
-                return true
-            }
-
-            return pixels[neighborY * bytesPerRow + neighborX * 4 + 3] == 0
-        }
-    }
-
-    private static func clearPixel(_ pixels: inout [UInt8], pixelIndex: Int, bytesPerRow: Int, width: Int) {
-        let offset = pixelOffset(pixelIndex, bytesPerRow: bytesPerRow, width: width)
-        pixels[offset] = 0
-        pixels[offset + 1] = 0
-        pixels[offset + 2] = 0
-        pixels[offset + 3] = 0
     }
 
     private static func detectVisibleAlphaBounds(in image: CGImage) -> CGRect? {
@@ -3830,12 +3236,13 @@ final class CursorSkinCropController: NSObject {
             return nil
         }
 
-        guard let scanBounds = CursorSkinCutoutProcessor.visibleAlphaBounds(
-            in: buffer.pixels,
+        let analysis = CursorSkinCutoutProcessor.analyzeCutout(
+            pixels: buffer.pixels,
             width: scanWidth,
             height: scanHeight,
             bytesPerRow: buffer.bytesPerRow
-        ) else {
+        )
+        guard let scanBounds = analysis.visibleBounds else {
             return nil
         }
 
@@ -3852,17 +3259,6 @@ final class CursorSkinCropController: NSObject {
         }
 
         return bounds
-    }
-}
-
-extension CursorSkinCropController: NSWindowDelegate {
-    func windowWillClose(_ notification: Notification) {
-        guard !didFinish else {
-            return
-        }
-
-        didFinish = true
-        cancelHandler()
     }
 }
 
@@ -4145,7 +3541,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var window: NSWindow!
     private var mouseOptionsWindow: NSWindow?
-    private var cursorSkinCropController: CursorSkinCropController?
     private var cursorSmokePlacementController: CursorSmokePlacementController?
     private var cursorSkinUploadID = 0
     private var cursorSmokeUploadID = 0
@@ -4202,13 +3597,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let trailFadeRateValueLabel = NSTextField(labelWithString: "")
     private let smokeInitialOpacityValueLabel = NSTextField(labelWithString: "")
     private let smokeFadeRateValueLabel = NSTextField(labelWithString: "")
-    private let mouseTrailCheckbox = NSButton(checkboxWithTitle: "鼠标残影", target: nil, action: nil)
-    private let cursorSkinCheckbox = NSButton(checkboxWithTitle: "鼠标皮肤", target: nil, action: nil)
-    private let cursorSkinReverseFacingCheckbox = NSButton(checkboxWithTitle: "反向朝向", target: nil, action: nil)
-    private let cursorAssistCheckbox = NSButton(checkboxWithTitle: "鼠标辅助", target: nil, action: nil)
-    private let cursorSmokeCheckbox = NSButton(checkboxWithTitle: "尾焰", target: nil, action: nil)
-    private let cursorSmokeIdleCheckbox = NSButton(checkboxWithTitle: "静止显示", target: nil, action: nil)
-    private let naturalScrollCheckbox = NSButton(checkboxWithTitle: "自然滚动", target: nil, action: nil)
+    private let mouseTrailCheckbox = NSSwitch()
+    private let cursorSkinCheckbox = NSSwitch()
+    private let cursorSkinReverseFacingCheckbox = NSSwitch()
+    private let cursorAssistCheckbox = NSSwitch()
+    private let cursorSmokeCheckbox = NSSwitch()
+    private let cursorSmokeIdleCheckbox = NSSwitch()
+    private let naturalScrollCheckbox = NSSwitch()
     private let realtimeButton = NSButton(title: "启动滚动增强", target: nil, action: nil)
     private let skinStatus = NSTextField(labelWithString: "未选择皮肤")
     private let smokeStatus = NSTextField(labelWithString: "未设置尾焰")
@@ -4254,7 +3649,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             naturalScrollCheckbox
         ].forEach { checkbox in
             checkbox.controlSize = .regular
-            checkbox.font = .systemFont(ofSize: 13, weight: .medium)
         }
         [
             mouseSpeedValueLabel,
@@ -4368,16 +3762,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let row = NSStackView()
         row.orientation = .horizontal
         row.alignment = .centerY
-        row.spacing = 14
-
-        let badge = symbolBadge(systemName: "cursorarrow.motionlines", fallback: "M")
+        row.spacing = 12
 
         let stack = NSStackView()
         stack.orientation = .vertical
-        stack.spacing = 5
+        stack.spacing = 4
 
         let title = NSTextField(labelWithString: "灵动光标")
-        title.font = .systemFont(ofSize: 25, weight: .semibold)
+        title.font = .systemFont(ofSize: 24, weight: .semibold)
         title.textColor = .labelColor
 
         let subtitle = NSTextField(labelWithString: "用 macOS 辅助功能和输入监控权限增强鼠标体验。")
@@ -4392,7 +3784,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
-        row.addArrangedSubview(badge)
         row.addArrangedSubview(stack)
         row.addArrangedSubview(spacer)
         return row
@@ -4409,7 +3800,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             statusLabel: accessibilityStatus,
             buttonTitle: "授权",
             buttonSymbolName: "lock.open",
-            buttonEmphasis: .primary,
+            buttonEmphasis: .secondary,
             action: #selector(requestAccessibility)
         ), to: stack)
         addSectionSubview(statusRow(
@@ -4417,7 +3808,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             statusLabel: inputMonitoringStatus,
             buttonTitle: "授权",
             buttonSymbolName: "lock.open",
-            buttonEmphasis: .primary,
+            buttonEmphasis: .secondary,
             action: #selector(requestInputMonitoring)
         ), to: stack)
         return stack
@@ -4438,7 +3829,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             buttonTitle: "打开",
             buttonSymbolName: "arrow.up.right.square",
             action: #selector(openMouseOptions),
-            emphasis: .primary
+            emphasis: .secondary
         ), to: stack)
         addSectionSubview(toggleRow(
             title: "自然滚动",
@@ -4580,7 +3971,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             buttonTitle: "上传",
             buttonSymbolName: "photo",
             action: #selector(selectCursorSmokeImage),
-            emphasis: .primary
+            emphasis: .secondary
         ), to: smokeSection)
         addSectionSubview(toggleRow(
             title: "尾焰",
@@ -4698,7 +4089,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let root = NSStackView()
         root.orientation = .vertical
         root.alignment = .leading
-        root.spacing = 16
+        root.spacing = 24
         root.edgeInsets = AppTheme.rootInsets
         return root
     }
@@ -4742,33 +4133,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let stack = NSStackView()
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 12
+        stack.spacing = 8
         stack.edgeInsets = AppTheme.sectionInsets
-        AppTheme.styleCard(stack)
 
         let header = NSStackView()
         header.orientation = .horizontal
         header.alignment = .top
-        header.spacing = 10
-
-        if let symbolName, let icon = smallSymbolView(systemName: symbolName, accessibilityDescription: title) {
-            header.addArrangedSubview(icon)
-        }
+        header.spacing = 8
 
         let copy = NSStackView()
         copy.orientation = .vertical
         copy.alignment = .width
-        copy.spacing = 3
+        copy.spacing = 2
         copy.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
         let label = NSTextField(labelWithString: title)
-        label.font = .systemFont(ofSize: 14, weight: .semibold)
+        label.font = .systemFont(ofSize: 13, weight: .semibold)
         label.textColor = .labelColor
         copy.addArrangedSubview(label)
 
         if let subtitle {
             let subtitleLabel = NSTextField(labelWithString: subtitle)
-            subtitleLabel.font = .systemFont(ofSize: 12)
+            subtitleLabel.font = .systemFont(ofSize: 11)
             subtitleLabel.textColor = .secondaryLabelColor
             subtitleLabel.lineBreakMode = .byWordWrapping
             subtitleLabel.maximumNumberOfLines = 2
@@ -4801,14 +4187,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return container
     }
 
-    private func toggleRow(title: String, detail: String, checkbox: NSButton, symbolName: String) -> NSView {
+    private func toggleRow(title: String, detail: String, checkbox: NSSwitch, symbolName: String) -> NSView {
         let row = NSStackView()
         row.orientation = .horizontal
         AppTheme.styleControlRow(row)
-
-        if let icon = smallSymbolView(systemName: symbolName, accessibilityDescription: title) {
-            row.addArrangedSubview(icon)
-        }
 
         let copy = NSStackView()
         copy.orientation = .vertical
@@ -4818,7 +4200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         copy.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let titleLabel = NSTextField(labelWithString: title)
-        titleLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        titleLabel.font = .systemFont(ofSize: 13, weight: .regular)
         titleLabel.textColor = .labelColor
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
@@ -4834,7 +4216,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        checkbox.title = ""
         checkbox.setAccessibilityLabel(title)
         checkbox.setContentCompressionResistancePriority(.required, for: .horizontal)
 
@@ -4857,10 +4238,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         row.orientation = .horizontal
         AppTheme.styleControlRow(row)
 
-        if let icon = smallSymbolView(systemName: symbolName, accessibilityDescription: title) {
-            row.addArrangedSubview(icon)
-        }
-
         let copy = NSStackView()
         copy.orientation = .vertical
         copy.alignment = .width
@@ -4869,7 +4246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         copy.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let titleLabel = NSTextField(labelWithString: title)
-        titleLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        titleLabel.font = .systemFont(ofSize: 13, weight: .regular)
         titleLabel.textColor = .labelColor
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
@@ -4994,8 +4371,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppTheme.styleControlRow(row)
 
         let label = NSTextField(labelWithString: title)
-        label.font = .systemFont(ofSize: 13, weight: .medium)
-        label.textColor = .secondaryLabelColor
+        label.font = .systemFont(ofSize: 13, weight: .regular)
+        label.textColor = .labelColor
         label.widthAnchor.constraint(equalToConstant: AppTheme.labelColumnWidth).isActive = true
 
         statusLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 74).isActive = true
@@ -5023,8 +4400,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppTheme.styleControlRow(row)
 
         let label = NSTextField(labelWithString: title)
-        label.font = .systemFont(ofSize: 13, weight: .medium)
-        label.textColor = .secondaryLabelColor
+        label.font = .systemFont(ofSize: 13, weight: .regular)
+        label.textColor = .labelColor
         label.widthAnchor.constraint(equalToConstant: AppTheme.labelColumnWidth).isActive = true
 
         slider.controlSize = .small
@@ -5378,7 +4755,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let preparedSmoke = CursorSkinCropController.preparedCutoutImage(from: cgImage)
+        let preparedSmoke = CursorSkinImageProcessor.preparedCutoutImage(from: cgImage)
         updateSmokeStatus(prefix: "请点击尾焰发出点")
         showOptionsDetail("请在当前鼠标预览中点击尾焰图片左上角要对齐的位置。")
 
@@ -5486,34 +4863,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        updateSkinStatus(prefix: "正在准备\(role.title)皮肤剪裁窗口")
-        showOptionsDetail("正在准备\(role.title)皮肤剪裁窗口...")
+        updateSkinStatus(prefix: "正在识别\(role.title)皮肤")
+        showOptionsDetail("正在识别上传图片的透明边界...")
 
-        CursorSkinCropController.makeAsync(from: cgImage, applyHandler: { [weak self] croppedImage in
-            guard let self else {
-                return
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let prepared = CursorSkinImageProcessor.automaticallyPreparedCursorSkinImage(from: cgImage)
+            DispatchQueue.main.async {
+                guard let self, uploadID == self.cursorSkinUploadID else {
+                    return
+                }
+
+                self.cursorSkinUploadID += 1
+                self.applyCursorSkin(prepared.image, for: role)
+                self.showDetail(prepared.status)
             }
-
-            cursorSkinUploadID += 1
-            cursorSkinCropController = nil
-            applyCursorSkin(croppedImage, for: role)
-        }, cancelHandler: { [weak self] in
-            guard let self else {
-                return
-            }
-
-            cursorSkinUploadID += 1
-            cursorSkinCropController = nil
-            resumeCursorSkinAfterUploadIfNeeded(shouldResumeSkinAfterUpload)
-        }) { [weak self] cropController in
-            guard let self, uploadID == cursorSkinUploadID else {
-                return
-            }
-
-            cursorSkinCropController = cropController
-            cropController.show()
-            skinStatus.stringValue = "请在剪裁窗口点击应用\(role.title)皮肤"
-            showOptionsDetail("请在剪裁窗口点击应用\(role.title)皮肤。")
         }
     }
 
@@ -5533,7 +4896,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if cursorSkinCheckbox.state == .on {
             guard cursorSkinOverlay.hasImage else {
                 cursorSkinCheckbox.state = .off
-                showDetail("请先上传并剪裁一张正常鼠标皮肤图片。")
+                showDetail("请先上传一张正常鼠标皮肤图片。")
                 showOptionsDetail("请先上传正常皮肤。")
                 selectCursorSkinImage()
                 return
@@ -5987,7 +5350,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
 
-            result[role] = CursorSkinCropController.preparedCursorSkinImage(from: image)
+            result[role] = CursorSkinImageProcessor.preparedCursorSkinImage(from: image)
         }
         cursorSkinOverlay.displaySize = CGFloat(skinSizeSlider.doubleValue)
         cursorSkinOverlay.replaceImages(restoredSkinImages)
