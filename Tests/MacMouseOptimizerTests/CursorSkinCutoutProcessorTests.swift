@@ -98,6 +98,31 @@ final class CursorSkinCutoutProcessorTests: XCTestCase {
         XCTAssertEqual(analysis.visibleBounds, CGRect(x: 7, y: 6, width: 6, height: 8))
     }
 
+    func testTransparentArtworkTouchingEveryEdgeStillPreservesCutoutStatus() {
+        let width = 10
+        let height = 10
+        let bytesPerRow = width * 4
+        var pixels = [UInt8](repeating: 0, count: height * bytesPerRow)
+        for index in 0..<(width * height) {
+            pixels[index * 4 + 3] = 255
+        }
+        for y in 3...6 {
+            for x in 3...6 {
+                pixels[(y * width + x) * 4 + 3] = 0
+            }
+        }
+
+        let analysis = CursorSkinCutoutProcessor.analyzeCutout(
+            pixels: pixels,
+            width: width,
+            height: height,
+            bytesPerRow: bytesPerRow
+        )
+
+        XCTAssertTrue(analysis.hasTransparentCutout)
+        XCTAssertNil(analysis.visibleBounds, "主体触及四边时不应强制裁剪")
+    }
+
     private func checkerboardPixels(width: Int, height: Int) -> [UInt8] {
         let bytesPerRow = width * 4
         let dark = (r: UInt8(100), g: UInt8(112), b: UInt8(122))

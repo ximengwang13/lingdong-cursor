@@ -10,6 +10,7 @@ final class CursorAssistView: NSView {
     private let dotLayer = CAShapeLayer()
     private let dotSide: CGFloat = 11
     private var hasPreparedLayer = false
+    private var isAssistVisible = true
 
     override var isOpaque: Bool {
         false
@@ -33,6 +34,7 @@ final class CursorAssistView: NSView {
         dotLayer.shadowOffset = CGSize(width: 0, height: -1)
         dotLayer.actions = [
             "bounds": NSNull(),
+            "opacity": NSNull(),
             "path": NSNull(),
             "position": NSNull()
         ]
@@ -53,8 +55,23 @@ final class CursorAssistView: NSView {
         CATransaction.commit()
     }
 
+    func setAssistVisible(_ isVisible: Bool) {
+        prepareForDisplay()
+        guard isAssistVisible != isVisible else {
+            return
+        }
+
+        isAssistVisible = isVisible
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        dotLayer.opacity = isVisible ? 1 : 0
+        CATransaction.commit()
+    }
+
     func clear() {
+        isAssistVisible = false
         dotLayer.removeAllAnimations()
+        dotLayer.opacity = 0
         dotLayer.path = nil
     }
 }
@@ -76,7 +93,7 @@ final class CursorAssistOverlay {
 
         rebuildWindow()
         let timer = Timer(timeInterval: 1.0 / 90.0, repeats: true) { [weak self] _ in
-            self?.assistView.updatePosition(NSEvent.mouseLocation)
+            self?.tick()
         }
         timer.tolerance = 1.0 / 180.0
         RunLoop.main.add(timer, forMode: .common)
@@ -134,6 +151,16 @@ final class CursorAssistOverlay {
         overlayWindow.level = cursorAssistWindowLevel
         overlayWindow.orderFrontRegardless()
         window = overlayWindow
+        tick()
+    }
+
+    private func tick() {
+        let isSystemCursorVisible = SystemCursorVisibility.isVisible() ?? true
+        assistView.setAssistVisible(isSystemCursorVisible)
+        guard isSystemCursorVisible else {
+            return
+        }
+
         assistView.updatePosition(NSEvent.mouseLocation)
     }
 }

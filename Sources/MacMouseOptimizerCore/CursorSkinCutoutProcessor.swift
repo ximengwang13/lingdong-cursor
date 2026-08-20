@@ -74,9 +74,19 @@ public enum CursorSkinCutoutProcessor {
             bytesPerRow: bytesPerRow,
             alphaThreshold: alphaThreshold
         )
+        var hasVisiblePixel = false
+        for y in 0..<height where !hasVisiblePixel {
+            let rowOffset = y * bytesPerRow
+            for x in 0..<width where !hasVisiblePixel {
+                hasVisiblePixel = pixels[rowOffset + x * bytesPerPixel + 3] > alphaThreshold
+            }
+        }
 
         return Analysis(
-            hasTransparentCutout: bounds != nil,
+            // A valid transparent image may intentionally let its artwork touch
+            // every edge. In that case there is no safe crop rectangle, but its
+            // existing alpha channel must still be recognized and preserved.
+            hasTransparentCutout: hasVisiblePixel,
             visibleBounds: bounds,
             transparentPixelRatio: CGFloat(transparentPixelCount) / CGFloat(pixelCount)
         )

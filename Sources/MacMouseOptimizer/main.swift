@@ -33,6 +33,55 @@ private enum ButtonEmphasis {
     case danger
 }
 
+private final class AppearanceAwareStackView: NSStackView {
+    private var themedBackgroundColor: NSColor?
+    private var themedBorderColor: NSColor?
+
+    func applySurfaceTheme(
+        backgroundColor: NSColor,
+        borderColor: NSColor,
+        cornerRadius: CGFloat,
+        borderWidth: CGFloat
+    ) {
+        themedBackgroundColor = backgroundColor
+        themedBorderColor = borderColor
+        wantsLayer = true
+        layer?.cornerCurve = .continuous
+        layer?.cornerRadius = cornerRadius
+        layer?.borderWidth = borderWidth
+        layer?.masksToBounds = true
+        refreshSurfaceColors()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        refreshSurfaceColors()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        refreshSurfaceColors()
+    }
+
+    private func refreshSurfaceColors() {
+        effectiveAppearance.performAsCurrentDrawingAppearance { [self] in
+            layer?.backgroundColor = themedBackgroundColor?.cgColor
+            layer?.borderColor = themedBorderColor?.cgColor
+        }
+    }
+}
+
+private final class VerticallyCenteredTextFieldCell: NSTextFieldCell {
+    override func drawingRect(forBounds rect: NSRect) -> NSRect {
+        var drawingRect = super.drawingRect(forBounds: rect)
+        let textHeight = cellSize(forBounds: rect).height
+        let verticalInset = max(0, drawingRect.height - textHeight)
+        drawingRect.origin.y += floor(verticalInset / 2)
+        drawingRect.size.height -= verticalInset
+        return drawingRect
+    }
+}
+
 private enum AppTheme {
     static let cardCornerRadius: CGFloat = 10
     static let compactCornerRadius: CGFloat = 8
@@ -121,9 +170,21 @@ private enum AppTheme {
         cornerRadius: CGFloat = cardCornerRadius,
         borderWidth: CGFloat = 1
     ) {
+        if let stack = view as? AppearanceAwareStackView {
+            stack.applySurfaceTheme(
+                backgroundColor: backgroundColor,
+                borderColor: borderColor,
+                cornerRadius: cornerRadius,
+                borderWidth: borderWidth
+            )
+            return
+        }
+
         view.wantsLayer = true
-        view.layer?.backgroundColor = backgroundColor.cgColor
-        view.layer?.borderColor = borderColor.cgColor
+        view.effectiveAppearance.performAsCurrentDrawingAppearance {
+            view.layer?.backgroundColor = backgroundColor.cgColor
+            view.layer?.borderColor = borderColor.cgColor
+        }
         view.layer?.borderWidth = borderWidth
         view.layer?.cornerCurve = .continuous
         view.layer?.cornerRadius = cornerRadius
@@ -146,6 +207,14 @@ private enum AppTheme {
     }
 
     static func stylePill(_ label: NSTextField, foregroundColor: NSColor, backgroundColor: NSColor) {
+        if !(label.cell is VerticallyCenteredTextFieldCell) {
+            label.cell = VerticallyCenteredTextFieldCell(textCell: label.stringValue)
+        }
+        label.isEditable = false
+        label.isSelectable = false
+        label.isBordered = false
+        label.isBezeled = false
+        label.drawsBackground = false
         label.alignment = .center
         label.font = .systemFont(ofSize: 11, weight: .medium)
         label.textColor = foregroundColor
@@ -344,7 +413,7 @@ private enum TransparentImageRenderer {
     }
 }
 
-private enum SystemCursorVisibility {
+enum SystemCursorVisibility {
     private typealias CursorVisibilityGetter = @convention(c) () -> boolean_t
     private static let getter: CursorVisibilityGetter? = {
         guard let handle = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY),
@@ -3000,10 +3069,11 @@ final class CursorSkinOverlay {
         case .role(.loading) where hasImage(for: .busy):
             desiredRole = .busy
         case .role, .normal:
-            if currentSystemCursorMatchesReplacementCursor() {
-                return .preservedOwnMask
-            }
-            desiredRole = .normal
+            // Native cursor registration replaces the system cursor image with
+            // our skin. Once that happens the original system signatures can no
+            // longer identify a state transition. Resolve the current custom
+            // image back to its role so loading/busy changes are still tracked.
+            desiredRole = currentSystemCursorReplacementRole() ?? .normal
         }
 
         guard desiredRole != activeSkinRole else {
@@ -3016,13 +3086,15 @@ final class CursorSkinOverlay {
         return .changed
     }
 
-    private func currentSystemCursorMatchesReplacementCursor() -> Bool {
+    private func currentSystemCursorReplacementRole() -> CursorSkinRole? {
         let currentCursor = NSCursor.currentSystem ?? NSCursor.current
         guard let signature = CursorImageSignature(image: currentCursor.image) else {
-            return false
+            return nil
         }
 
-        return replacementCursorSignatures.values.contains(signature)
+        return CursorSkinRole.allCases.first {
+            replacementCursorSignatures[$0] == signature
+        }
     }
 
     private func refreshActiveSkin() {
@@ -3093,12 +3165,15 @@ private enum CursorSkinImageProcessor {
         let detectedCutoutRect: CGRect?
     }
 
-    private static func prepareSourceImage(_ image: CGImage) -> PreparedSourceImage {
+    private static func prepareSourceImage(
+        _ image: CGImage,
+        removesOpaqueBorderBackground: Bool = false
+    ) -> PreparedSourceImage {
         let maxSourceSide: CGFloat = 2048
         let sourceScale = min(1, maxSourceSide / CGFloat(max(image.width, image.height)))
         let width = max(1, Int((CGFloat(image.width) * sourceScale).rounded()))
         let height = max(1, Int((CGFloat(image.height) * sourceScale).rounded()))
-        guard let buffer = TransparentImageRenderer.draw(
+        guard var buffer = TransparentImageRenderer.draw(
             image,
             width: width,
             height: height,
@@ -3113,7 +3188,25 @@ private enum CursorSkinImageProcessor {
             height: buffer.height,
             bytesPerRow: buffer.bytesPerRow
         )
-        let statusPrefix = analysis.hasTransparentCutout ? "已识别透明抠图。" : "未识别到透明抠图，已保留原图背景。"
+        let statusPrefix: String
+        if analysis.hasTransparentCutout {
+            statusPrefix = "已识别透明抠图。"
+        } else if removesOpaqueBorderBackground {
+            let cutout = CursorSmokeBackgroundCutoutProcessor.removeUniformBorderBackground(
+                from: buffer.pixels,
+                width: buffer.width,
+                height: buffer.height,
+                bytesPerRow: buffer.bytesPerRow
+            )
+            if cutout.didRemoveBackground {
+                buffer.pixels = cutout.pixels
+                statusPrefix = "已自动抠除尾焰背景。"
+            } else {
+                statusPrefix = "未识别到可安全抠除的背景，已保留原图。"
+            }
+        } else {
+            statusPrefix = "未识别到透明抠图，已保留原图背景。"
+        }
 
         guard let prepared = TransparentImageRenderer.makeImage(from: buffer) else {
             return PreparedSourceImage(image: image, statusPrefix: statusPrefix)
@@ -3132,7 +3225,7 @@ private enum CursorSkinImageProcessor {
     }
 
     static func preparedCutoutImage(from image: CGImage) -> (image: NSImage, statusPrefix: String) {
-        let preparedImage = prepareSourceImage(image)
+        let preparedImage = prepareSourceImage(image, removesOpaqueBorderBackground: true)
         let fullSize = NSSize(width: preparedImage.image.width, height: preparedImage.image.height)
         guard let visibleBounds = detectVisibleAlphaBounds(in: preparedImage.image) else {
             return (
@@ -3530,7 +3623,7 @@ private final class CursorSmokePlacementController: NSObject, NSWindowDelegate {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let settingsManager = MouseSettingsManager()
     private let eventOptimizer = MouseEventOptimizer()
     private let cursorTrailOverlay = CursorTrailOverlay()
@@ -3706,6 +3799,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         true
     }
 
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard sender === window else {
+            return true
+        }
+
+        NSApp.terminate(nil)
+        return false
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag {
             window.makeKeyAndOrderFront(nil)
@@ -3714,6 +3816,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        deactivateRuntimeFeatures()
+    }
+
+    private func deactivateRuntimeFeatures() {
+        permissionPollTimer?.invalidate()
+        permissionPollTimer = nil
+        permissionPollDeadline = nil
+        pendingRealtimeStart = false
+        cursorSkinUploadID += 1
+        cursorSmokeUploadID += 1
+
         cursorSkinOverlay.stop()
         cursorTrailOverlay.stop()
         cursorSmokeOverlay.stop()
@@ -3754,6 +3867,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         window.center()
         window.minSize = NSSize(width: 640, height: 640)
+        window.delegate = self
         window.contentView = view
         window.makeKeyAndOrderFront(nil)
     }
@@ -3769,10 +3883,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         stack.spacing = 4
 
         let title = NSTextField(labelWithString: "灵动光标")
+        title.alignment = .left
         title.font = .systemFont(ofSize: 24, weight: .semibold)
         title.textColor = .labelColor
 
         let subtitle = NSTextField(labelWithString: "用 macOS 辅助功能和输入监控权限增强鼠标体验。")
+        subtitle.alignment = .left
         subtitle.font = .systemFont(ofSize: 13)
         subtitle.textColor = .secondaryLabelColor
         subtitle.lineBreakMode = .byWordWrapping
@@ -3861,10 +3977,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         titleStack.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
         let title = NSTextField(labelWithString: "鼠标选项")
+        title.alignment = .left
         title.font = .systemFont(ofSize: 22, weight: .semibold)
         title.textColor = .labelColor
 
-        let subtitle = NSTextField(labelWithString: "管理皮肤、尾焰、残影和灵敏度。")
+        let subtitle = NSTextField(labelWithString: "管理皮肤、尾焰、残影和灵敏度；退出应用后，除已写入 macOS 的系统设置外，所有实时效果都会停止。")
+        subtitle.alignment = .left
         subtitle.font = .systemFont(ofSize: 12)
         subtitle.textColor = .secondaryLabelColor
         subtitle.lineBreakMode = .byWordWrapping
@@ -3961,12 +4079,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let smokeSection = section(
             title: "尾焰",
-            subtitle: "上传尾焰图片并选择发出点，适合更强的视觉反馈。",
+            subtitle: "上传后自动识别透明边界；白底、黑底等单色背景也会尝试自动抠除。",
             symbolName: "flame"
         )
         addSectionSubview(actionRow(
             title: "设置尾焰",
-            detail: "上传尾焰图片，再在当前鼠标预览上选择尾焰左上角的发出点。",
+            detail: "自动保留透明通道或抠除边缘连通的单色背景，再选择尾焰左上角的发出点。",
             symbolName: "flame",
             buttonTitle: "上传",
             buttonSymbolName: "photo",
@@ -4043,7 +4161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func realtimeSection() -> NSView {
         let stack = section(
             title: "实时增强",
-            subtitle: "在当前进程里放大鼠标移动和滚轮事件，不需要重启系统。",
+            subtitle: "在当前进程里放大鼠标移动和滚轮事件；退出应用后立即停止。",
             symbolName: "bolt.horizontal"
         )
         addSectionSubview(statusRow(
@@ -4064,11 +4182,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func effectPreviewRow() -> NSView {
-        let row = NSStackView()
+        let row = AppearanceAwareStackView()
         row.orientation = .horizontal
         AppTheme.styleControlRow(row)
 
         let label = NSTextField(labelWithString: "效果预览")
+        label.alignment = .left
         label.font = .systemFont(ofSize: 13, weight: .medium)
         label.textColor = .secondaryLabelColor
         label.widthAnchor.constraint(equalToConstant: AppTheme.labelColumnWidth).isActive = true
@@ -4143,17 +4262,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let copy = NSStackView()
         copy.orientation = .vertical
-        copy.alignment = .width
+        copy.alignment = .leading
         copy.spacing = 2
         copy.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
         let label = NSTextField(labelWithString: title)
+        label.alignment = .left
         label.font = .systemFont(ofSize: 13, weight: .semibold)
         label.textColor = .labelColor
         copy.addArrangedSubview(label)
 
         if let subtitle {
             let subtitleLabel = NSTextField(labelWithString: subtitle)
+            subtitleLabel.alignment = .left
             subtitleLabel.font = .systemFont(ofSize: 11)
             subtitleLabel.textColor = .secondaryLabelColor
             subtitleLabel.lineBreakMode = .byWordWrapping
@@ -4168,7 +4289,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func messageView(for label: NSTextField, symbolName: String) -> NSView {
-        let container = NSStackView()
+        let container = AppearanceAwareStackView()
         container.orientation = .horizontal
         container.alignment = .top
         container.spacing = 8
@@ -4182,13 +4303,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let icon = smallSymbolView(systemName: symbolName, accessibilityDescription: label.stringValue) {
             container.addArrangedSubview(icon)
         }
+        label.alignment = .left
         label.setContentHuggingPriority(.defaultLow, for: .horizontal)
         container.addArrangedSubview(label)
         return container
     }
 
     private func toggleRow(title: String, detail: String, checkbox: NSSwitch, symbolName: String) -> NSView {
-        let row = NSStackView()
+        let row = AppearanceAwareStackView()
         row.orientation = .horizontal
         AppTheme.styleControlRow(row)
 
@@ -4200,11 +4322,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         copy.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let titleLabel = NSTextField(labelWithString: title)
+        titleLabel.alignment = .left
         titleLabel.font = .systemFont(ofSize: 13, weight: .regular)
         titleLabel.textColor = .labelColor
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let detailLabel = NSTextField(labelWithString: detail)
+        detailLabel.alignment = .left
         detailLabel.font = .systemFont(ofSize: 12)
         detailLabel.textColor = .secondaryLabelColor
         detailLabel.lineBreakMode = .byWordWrapping
@@ -4234,23 +4358,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         action: Selector,
         emphasis: ButtonEmphasis = .secondary
     ) -> NSView {
-        let row = NSStackView()
+        let row = AppearanceAwareStackView()
         row.orientation = .horizontal
         AppTheme.styleControlRow(row)
 
         let copy = NSStackView()
         copy.orientation = .vertical
-        copy.alignment = .width
+        copy.alignment = .leading
         copy.spacing = 2
         copy.setContentHuggingPriority(.defaultLow, for: .horizontal)
         copy.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let titleLabel = NSTextField(labelWithString: title)
+        titleLabel.alignment = .left
         titleLabel.font = .systemFont(ofSize: 13, weight: .regular)
         titleLabel.textColor = .labelColor
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let detailLabel = NSTextField(labelWithString: detail)
+        detailLabel.alignment = .left
         detailLabel.font = .systemFont(ofSize: 12)
         detailLabel.textColor = .secondaryLabelColor
         detailLabel.lineBreakMode = .byWordWrapping
@@ -4320,7 +4446,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func skinPreviewCell(for role: CursorSkinRole) -> NSView {
-        let stack = NSStackView()
+        let stack = AppearanceAwareStackView()
         stack.orientation = .vertical
         stack.spacing = 8
         stack.alignment = .centerX
@@ -4366,11 +4492,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         buttonEmphasis: ButtonEmphasis = .secondary,
         action: Selector
     ) -> NSView {
-        let row = NSStackView()
+        let row = AppearanceAwareStackView()
         row.orientation = .horizontal
         AppTheme.styleControlRow(row)
 
         let label = NSTextField(labelWithString: title)
+        label.alignment = .left
         label.font = .systemFont(ofSize: 13, weight: .regular)
         label.textColor = .labelColor
         label.widthAnchor.constraint(equalToConstant: AppTheme.labelColumnWidth).isActive = true
@@ -4395,11 +4522,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func sliderRow(title: String, slider: NSSlider, valueLabel: NSTextField? = nil) -> NSView {
-        let row = NSStackView()
+        let row = AppearanceAwareStackView()
         row.orientation = .horizontal
         AppTheme.styleControlRow(row)
 
         let label = NSTextField(labelWithString: title)
+        label.alignment = .left
         label.font = .systemFont(ofSize: 13, weight: .regular)
         label.textColor = .labelColor
         label.widthAnchor.constraint(equalToConstant: AppTheme.labelColumnWidth).isActive = true
@@ -4755,7 +4883,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let preparedSmoke = CursorSkinImageProcessor.preparedCutoutImage(from: cgImage)
+        updateSmokeStatus(prefix: "正在识别尾焰透明抠图")
+        showOptionsDetail("正在识别尾焰图片的透明边界...")
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let preparedSmoke = CursorSkinImageProcessor.preparedCutoutImage(from: cgImage)
+            DispatchQueue.main.async {
+                guard let self, uploadID == self.cursorSmokeUploadID else {
+                    return
+                }
+
+                self.presentCursorSmokePlacement(
+                    preparedSmoke,
+                    shouldResumeSkinAfterUpload: shouldResumeSkinAfterUpload
+                )
+            }
+        }
+    }
+
+    private func presentCursorSmokePlacement(
+        _ preparedSmoke: (image: NSImage, statusPrefix: String),
+        shouldResumeSkinAfterUpload: Bool
+    ) {
         updateSmokeStatus(prefix: "请点击尾焰发出点")
         showOptionsDetail("请在当前鼠标预览中点击尾焰图片左上角要对齐的位置。")
 
@@ -4784,11 +4933,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 updateSmokeStatus()
             }
         )
-
-        guard uploadID == cursorSmokeUploadID else {
-            resumeCursorSkinAfterUploadIfNeeded(shouldResumeSkinAfterUpload)
-            return
-        }
 
         cursorSmokePlacementController = placementController
         placementController.show()
