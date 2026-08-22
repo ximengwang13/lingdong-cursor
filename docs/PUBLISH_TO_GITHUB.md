@@ -52,5 +52,6 @@ scripts/package_release.sh 1.0.0
 
 当前项目使用 ad-hoc 签名，适合开源分发和测试，但没有 Apple Developer ID 公证。因此用户第一次打开时可能需要右键选择「打开」。
 
-如果希望用户双击后完全没有安全提示，需要 Apple Developer Program 账号，并接入 Developer ID 签名和 notarization。
+如果本机已有可用的代码签名身份，可在打包时通过 `CODE_SIGN_IDENTITY="身份名或 SHA-1"` 显式指定。构建脚本不会创建证书、修改钥匙串或自动信任证书。
 
+如果希望用户双击后完全没有安全提示，需要 Apple Developer Program 账号，并接入 Developer ID 签名和 notarization。
